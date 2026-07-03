@@ -4,7 +4,7 @@ import { useAppData } from '../App';
 import { Trophy, Calendar, Award, Users, Search, Layers, AlertCircle, Plus, Star, Heart, Check, Zap, Link2 } from 'lucide-react';
 import { queueUnstopRequest } from '../firebase/services';
 import Modal from '../components/Modal';
-import { deadlineInfo, formatDate } from '../utils';
+import { deadlineInfo, daysUntil, formatDate } from '../utils';
 
 const STATUS_FILTERS = ['all', 'upcoming', 'open', 'ongoing', 'completed'];
 
@@ -32,18 +32,28 @@ export default function Dashboard({ onAdd }) {
     return { interested: (c.interestedIds || []).includes(viewMember.id), team, registered: !!team?.registered };
   };
 
+  // A comp is "done" if marked completed OR its deadline has passed (live —
+  // so it stays accurate as time passes, regardless of the stored status).
+  const isDone = (c) => c.status === 'completed' || (c.deadline && daysUntil(c.deadline) < 0);
+  const completedCount = competitions.filter(isDone).length;
+
   const filtered = competitions.filter((c) => {
     const q = search.toLowerCase();
     if (q && !c.name?.toLowerCase().includes(q) && !c.organizer?.toLowerCase().includes(q)) return false;
-    if (filter !== 'all' && c.status !== filter) return false;
     if (tag !== 'all' && !(c.tags || []).includes(tag)) return false;
+    // Completed comps are hidden everywhere except the "Completed" filter.
+    if (filter === 'completed') { if (!isDone(c)) return false; }
+    else {
+      if (isDone(c)) return false;
+      if (filter !== 'all' && c.status !== filter) return false;
+    }
     if (forYou && viewMember) { const st = statusFor(c); if (!st.interested && !st.team) return false; }
     return true;
   });
 
   const stats = {
-    total: competitions.length,
-    live: competitions.filter((c) => c.status === 'ongoing' || c.status === 'open').length,
+    total: competitions.length - completedCount,
+    live: competitions.filter((c) => (c.status === 'ongoing' || c.status === 'open') && !isDone(c)).length,
     members: members.length,
     teams: allTeams.length,
   };
@@ -108,7 +118,8 @@ export default function Dashboard({ onAdd }) {
           )}
           {STATUS_FILTERS.map((f) => (
             <button key={f} className={`filter-chip${filter === f ? ' active' : ''}`} onClick={() => setFilter(f)}>
-              {f === 'all' ? 'All' : f.charAt(0).toUpperCase() + f.slice(1)}
+              {f === 'all' ? 'Active' : f.charAt(0).toUpperCase() + f.slice(1)}
+              {f === 'completed' && completedCount > 0 ? ` (${completedCount})` : ''}
             </button>
           ))}
         </div>
@@ -126,6 +137,12 @@ export default function Dashboard({ onAdd }) {
             </button>
           ))}
         </div>
+      )}
+
+      {filter === 'completed' && (
+        <p className="muted sm" style={{ marginTop: -6, marginBottom: 20 }}>
+          Archive — past &amp; closed competitions, hidden from the main view.
+        </p>
       )}
 
       {loading ? (

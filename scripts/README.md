@@ -10,6 +10,7 @@ in [`.github/workflows/unstop-sync.yml`](../.github/workflows/unstop-sync.yml).
 | `lib/unstop.mjs` | Shared: Firebase config (public web keys, env-overridable), Unstop fetch, `normalize()` → app schema, dedupe index, and `upsert()` (uses `update()` for existing docs so a mid-run deletion can't create a `createdAt`-less zombie). |
 | `add-unstop.mjs` | Add/refresh **one** comp from a pasted URL or id. Instant. |
 | `unstop-sync.mjs` | The full run the Action uses: drains the `syncRequests` queue → bulk search sync → auto-close expired comps. Idempotent. |
+| `cleanup-comps.mjs` | One-shot repair: collapses duplicate competition docs into one (union-find across Unstop id / seedKey / name / legacy `comp-*` ids), moves teams + merges interest onto the survivor, and pulls the real Unstop banner image for every linked comp. Idempotent — safe to re-run. |
 
 ## Use locally
 ```bash
