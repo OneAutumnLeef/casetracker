@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAppData } from '../App';
-import { Trophy, Calendar, Award, Users, Search, Layers, AlertCircle, Plus, Star, Heart, Check, Zap } from 'lucide-react';
+import { Trophy, Calendar, Award, Users, Search, Layers, AlertCircle, Plus, Star, Heart, Check, Zap, Link2 } from 'lucide-react';
+import { queueUnstopRequest } from '../firebase/services';
+import Modal from '../components/Modal';
 import { deadlineInfo, formatDate } from '../utils';
 
 const STATUS_FILTERS = ['all', 'upcoming', 'open', 'ongoing', 'completed'];
@@ -12,7 +14,11 @@ export default function Dashboard({ onAdd }) {
   const [filter, setFilter] = useState('all');
   const [tag, setTag] = useState('all');
   const [forYou, setForYou] = useState(false);
+  const [showLinkModal, setShowLinkModal] = useState(false);
+  const [flash, setFlash] = useState('');
   const navigate = useNavigate();
+
+  const toast = (msg) => { setFlash(msg); setTimeout(() => setFlash(''), 4500); };
 
   const allTags = useMemo(
     () => ['all', ...Array.from(new Set(competitions.flatMap((c) => c.tags || []))).sort()],
@@ -106,6 +112,10 @@ export default function Dashboard({ onAdd }) {
             </button>
           ))}
         </div>
+        <div className="toolbar-spacer" />
+        <button className="btn btn-secondary" onClick={() => setShowLinkModal(true)} title="Add a competition from an Unstop URL">
+          <Link2 size={15} /> Add by link
+        </button>
       </div>
 
       {allTags.length > 1 && (
@@ -185,6 +195,66 @@ export default function Dashboard({ onAdd }) {
           })}
         </div>
       )}
+
+      {flash && <div className="toast">{flash}</div>}
+      {showLinkModal && <AddByLinkModal competitions={competitions} onClose={() => setShowLinkModal(false)} onDone={toast} />}
     </div>
+  );
+}
+
+// ── Request a competition by Unstop URL ──────────────
+// The browser can't fetch Unstop (no CORS) and there's no server, so this
+// queues the URL; the scheduled GitHub Action fetches and adds it. We do a
+// cheap client-side duplicate check first from the already-loaded list.
+function AddByLinkModal({ competitions, onClose, onDone }) {
+  const [url, setUrl] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const submit = async () => {
+    const u = url.trim();
+    if (!u || busy) return;
+    const id = (u.match(/-(\d+)(?:[/?#]|$)/) || u.match(/^(\d+)$/) || [])[1];
+    if (id && competitions.some((c) => String(c.unstopId) === id || (c.externalLink || '').includes(`-${id}`))) {
+      onDone('That competition is already in the tracker.');
+      onClose();
+      return;
+    }
+    setBusy(true); setError('');
+    try {
+      await queueUnstopRequest(u);
+      onDone('Requested — it’ll appear at the next auto-sync (usually within ~30 min).');
+      onClose();
+    } catch (e) {
+      setError(e?.message === 'offline'
+        ? 'Can’t reach the shared database right now — try again when online.'
+        : 'Could not queue that link — try again.');
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal onClose={onClose} title="Add from Unstop link">
+      <div className="form-grid">
+        <p className="muted sm">
+          Paste any Unstop competition URL — a full link or an <code>unstop.com/o/…</code> short link.
+          The scheduled sync fetches its details (name, prize, team size, deadline) and adds it for everyone.
+        </p>
+        <div className="form-group">
+          <label className="form-label">Unstop URL</label>
+          <input
+            className="form-input" placeholder="https://unstop.com/competitions/…" value={url} autoFocus
+            onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()}
+          />
+        </div>
+        {error && <p className="sm" style={{ color: 'var(--red)' }}>{error}</p>}
+      </div>
+      <div className="modal-actions">
+        <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
+        <button className="btn btn-primary" onClick={submit} disabled={busy || !url.trim()}>
+          {busy ? 'Requesting…' : 'Request add'}
+        </button>
+      </div>
+    </Modal>
   );
 }

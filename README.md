@@ -25,6 +25,20 @@ npm run dev
 
 > Without step 3, writes are denied and the app silently drops to local-only mode (you'll see the offline banner) — teams won't be shared.
 
+## Unstop auto-sync — free, no Blaze needed
+The tracker feeds itself from Unstop. Unstop's API sends no CORS headers, so the fetch must run server-side — but that server is a **GitHub Action** (free), not a paid Cloud Function.
+
+**How it works** ([.github/workflows/unstop-sync.yml](.github/workflows/unstop-sync.yml)):
+- Runs twice an hour, pulls all open case competitions (subtype-filtered) and writes them straight to the shared Firestore. New comps appear in the app automatically.
+- Dedupes against seeded/manual comps and never touches your edits (teams, timelines, interest); auto-closes comps whose deadline has passed.
+- The in-app **Add by link** button drops the URL into a `syncRequests` queue that the same Action drains on its next run (~30 min) — no server call from the browser.
+
+**Setup:** the workflow is committed and self-configuring (the Firebase web config it uses is public-by-design; security is enforced by Firestore rules). Just push to GitHub and enable Actions. To add a comp *right now* instead of waiting for the schedule:
+- From any machine: `node scripts/add-unstop.mjs <unstop-url-or-id>` (instant).
+- From a phone: GitHub → Actions → **Unstop sync** → **Run workflow** → paste the URL.
+
+**Cloud Functions alternative:** [`functions/`](functions/) has an equivalent Firebase Functions implementation (instant in-app buttons, no queue latency) — but it needs the **Blaze** plan. See [`functions/README.md`](functions/README.md). The GitHub Action path above needs neither Blaze nor a credit card.
+
 ## Deploy to GitHub Pages
 ```bash
 npm run deploy

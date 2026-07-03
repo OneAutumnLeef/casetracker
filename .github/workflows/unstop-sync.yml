@@ -1,0 +1,49 @@
+name: Unstop sync
+
+# The free, no-Blaze backend for CaseTracker. Runs the sync on a schedule and
+# on demand — pulls open case competitions from Unstop and drains the in-app
+# "Add by link" queue, writing straight to the shared Firestore (open rules).
+on:
+  schedule:
+    - cron: "11,41 * * * *" # twice an hour — keeps deadlines fresh & drains the queue
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "Optional: a single Unstop URL to add now. Leave blank to run the full sync."
+        required: false
+        default: ""
+
+concurrency:
+  group: unstop-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci --omit=dev
+      - name: Run sync
+        env:
+          # Passed via env (not string-interpolated into the script) to avoid
+          # shell injection from the dispatch input.
+          INPUT_URL: ${{ github.event.inputs.url }}
+          # Optional overrides — only used if you set these repo secrets;
+          # otherwise the public web config baked into scripts/lib/unstop.mjs
+          # is used (Firebase web keys are not secret; rules enforce access).
+          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
+          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+        run: |
+          if [ -n "$INPUT_URL" ]; then
+            node scripts/add-unstop.mjs "$INPUT_URL"
+          else
+            node scripts/unstop-sync.mjs
+          fi
