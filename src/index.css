@@ -70,7 +70,7 @@ code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.85em
 }
 .nav-left { display: flex; align-items: center; gap: 30px; }
 .logo { display: flex; align-items: center; gap: 11px; font-weight: 600; font-size: 1.05rem; letter-spacing: -0.03em; color: var(--white); text-decoration: none; }
-.logo-icon { width: 28px; height: 28px; background: var(--white); color: #000; border-radius: 7px; display: grid; place-items: center; font-size: 0.78rem; font-weight: 800; }
+.logo-icon { width: 28px; height: 28px; border-radius: 7px; flex-shrink: 0; background: url('/casetracker/icon.png') center / cover no-repeat, linear-gradient(135deg, #8b7cff, #4f46e5); box-shadow: 0 1px 3px rgba(0,0,0,0.4); }
 .nav-links { display: flex; gap: 26px; }
 .nav-item { color: var(--text-2); text-decoration: none; font-size: 0.9rem; font-weight: 500; transition: var(--t); }
 .nav-item:hover, .nav-item.active { color: var(--white); }

@@ -77,7 +77,7 @@ export default function App() {
         <header className="top-nav">
           <div className="nav-left">
             <NavLink to="/" className="logo">
-              <div className="logo-icon">CT</div>
+              <span className="logo-icon" aria-hidden="true" />
               <span>CaseTracker</span>
             </NavLink>
             <nav className="nav-links">
