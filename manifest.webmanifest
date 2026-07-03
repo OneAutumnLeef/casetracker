@@ -10,7 +10,8 @@
   "orientation": "portrait-primary",
   "categories": ["productivity", "education"],
   "icons": [
-    { "src": "/casetracker/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
-    { "src": "/casetracker/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+    { "src": "/casetracker/icon.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/casetracker/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/casetracker/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }
