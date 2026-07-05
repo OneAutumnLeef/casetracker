@@ -19,7 +19,7 @@ on:
   workflow_dispatch:
     inputs:
       url:
-        description: "Optional: a single Unstop URL to add now. Leave blank to force a full sync."
+        description: "Optional: a single competition URL (Unstop, insidekampus, or any page) to add now. Leave blank to force a full sync."
         required: false
         default: ""
 
@@ -50,7 +50,7 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
           if [ -n "$INPUT_URL" ]; then
-            node scripts/add-unstop.mjs "$INPUT_URL"
+            node scripts/add-link.mjs "$INPUT_URL"
           else
             node scripts/unstop-sync.mjs
           fi

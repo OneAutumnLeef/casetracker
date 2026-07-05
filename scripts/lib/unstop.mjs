@@ -53,12 +53,20 @@ export function extractLookupKey(input) {
   return m[1];
 }
 
+// True when the input is an Unstop link or bare opportunity id (→ unstop path);
+// false routes to the generic web parser (scripts/lib/web.mjs).
+export function isUnstopInput(input) {
+  const s = String(input || '').trim();
+  if (/^\d+$/.test(s)) return true;
+  try { return /(^|\.)unstop\.com$/i.test(new URL(s).hostname); } catch { return false; }
+}
+
 // ── Normalize (canonical mapping → DB row) ───────────
 const CDN = 'https://d8it4huxumps7.cloudfront.net';
-const stripHtml = (h) => String(h || '')
+export const stripHtml = (h) => String(h || '')
   .replace(/<[^>]*>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&')
   .replace(/&#?\w+;/g, ' ').replace(/\s+/g, ' ').trim();
-const toIsoDate = (v) => {
+export const toIsoDate = (v) => {
   if (!v) return null;
   const d = new Date(v);
   if (Number.isNaN(d.getTime())) return null;
@@ -73,7 +81,7 @@ const TAG_WORDS = [
   ['stock', 'Finance'], ['analytic', 'Analytics'], ['data', 'Analytics'], ['product', 'Product'],
   ['operation', 'Operations'], ['supply', 'Operations'], ['consult', 'Consulting'], ['strateg', 'Strategy'],
 ];
-const tagsFromTitle = (title) => {
+export const tagsFromTitle = (title) => {
   const t = String(title || '').toLowerCase();
   const tags = [...new Set(TAG_WORDS.filter(([w]) => t.includes(w)).map(([, x]) => x))];
   return tags.length ? tags.slice(0, 4) : ['Strategy'];

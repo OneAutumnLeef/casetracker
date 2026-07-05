@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAppData } from '../App';
 import { Trophy, Calendar, Award, Users, Search, Layers, AlertCircle, Plus, Star, Heart, Check, Zap, Link2, Archive } from 'lucide-react';
-import { queueUnstopRequest, fetchArchivedCompetitions, teamsArray } from '../supabase/services';
+import { queueUnstopRequest, queueLinkRequest, fetchArchivedCompetitions, teamsArray } from '../supabase/services';
 import Modal from '../components/Modal';
 import { deadlineInfo, daysUntil, formatDate } from '../utils';
 
@@ -15,6 +15,7 @@ export default function Dashboard({ onAdd }) {
   const [tag, setTag] = useState('all');
   const [forYou, setForYou] = useState(false);
   const [showLinkModal, setShowLinkModal] = useState(false);
+  const [showAnyLinkModal, setShowAnyLinkModal] = useState(false);
   const [flash, setFlash] = useState('');
   const [archive, setArchive] = useState(null); // null = not loaded yet
   const [archiveBusy, setArchiveBusy] = useState(false);
@@ -157,6 +158,9 @@ export default function Dashboard({ onAdd }) {
         <button className="btn btn-secondary" onClick={() => setShowLinkModal(true)} title="Add a competition from an Unstop URL">
           <Link2 size={15} /> Add by link
         </button>
+        <button className="btn btn-secondary" onClick={() => setShowAnyLinkModal(true)} title="Add a competition from any other website link">
+          <Zap size={15} /> Add any link
+        </button>
       </div>
 
       {allTags.length > 1 && (
@@ -250,6 +254,7 @@ export default function Dashboard({ onAdd }) {
 
       {flash && <div className="toast">{flash}</div>}
       {showLinkModal && <AddByLinkModal competitions={competitions} onClose={() => setShowLinkModal(false)} onDone={toast} />}
+      {showAnyLinkModal && <AddAnyLinkModal competitions={competitions} onClose={() => setShowAnyLinkModal(false)} onDone={toast} />}
     </div>
   );
 }
@@ -296,6 +301,80 @@ function AddByLinkModal({ competitions, onClose, onDone }) {
           <label className="form-label">Unstop URL</label>
           <input
             className="form-input" placeholder="https://unstop.com/competitions/…" value={url} autoFocus
+            onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()}
+          />
+        </div>
+        {error && <p className="sm" style={{ color: 'var(--red)' }}>{error}</p>}
+      </div>
+      <div className="modal-actions">
+        <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
+        <button className="btn btn-primary" onClick={submit} disabled={busy || !url.trim()}>
+          {busy ? 'Requesting…' : 'Request add'}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+// ── Request a competition by ANY website link ────────
+// Same queue as Add-by-link; the scheduled sync routes non-Unstop URLs to the
+// generic web parser (schema.org / OpenGraph + per-site adapters like
+// insidekampus). Details are best-effort, so the result lands flagged
+// `unconfirmed` for a human to confirm/complete via the edit form.
+function AddAnyLinkModal({ competitions, onClose, onDone }) {
+  const [url, setUrl] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const submit = async () => {
+    const u = url.trim();
+    if (!u || busy) return;
+    let host;
+    try { host = new URL(u).hostname.replace(/^www\./i, '').toLowerCase(); }
+    catch { setError('That doesn’t look like a valid URL — include https://'); return; }
+    if (/(^|\.)unstop\.com$/.test(host)) {
+      setError('That’s an Unstop link — use “Add by link” instead.');
+      return;
+    }
+    if (/forms/.test(u) && /(docs\.google\.com|forms\.gle|google\.com)$/.test(host)) {
+      setError('Google Forms have no competition details to read — add it manually via a competition’s Edit form.');
+      return;
+    }
+    // Cheap client-side dup check against the links already loaded.
+    if (competitions.some((c) => (c.externalLink || '').trim() === u)) {
+      onDone('That competition is already in the tracker.');
+      onClose();
+      return;
+    }
+    setBusy(true); setError('');
+    try {
+      await queueLinkRequest(u);
+      onDone('Requested — it’ll be parsed at the next auto-sync (usually within ~30 min) and added flagged for review.');
+      onClose();
+    } catch (e) {
+      setError(e?.message === 'offline'
+        ? 'Can’t reach the shared database right now — try again when online.'
+        : 'Could not queue that link — try again.');
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal onClose={onClose} title="Add from any link">
+      <div className="form-grid">
+        <p className="muted sm">
+          Paste a competition page from <strong>any</strong> site (not Unstop, not a Google Form).
+          The scheduled sync fetches it and reads what it can — name, organizer, deadline, prize, team size.
+          It’s added <strong>flagged “unconfirmed”</strong> so you can confirm or fill in details in the edit form.
+        </p>
+        <p className="muted sm">
+          Some sites render entirely in the browser and expose nothing to read server-side — those can’t be
+          auto-parsed and you’ll see an error on the request; add them manually instead.
+        </p>
+        <div className="form-group">
+          <label className="form-label">Competition URL</label>
+          <input
+            className="form-input" placeholder="https://insidekampus.com/competition/…" value={url} autoFocus
             onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()}
           />
         </div>

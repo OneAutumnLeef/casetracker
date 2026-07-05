@@ -675,8 +675,12 @@ export async function mergeMembers(loserId, keeperId) {
   throwIfError(await supabase.rpc('merge_members', { p_loser: loserId, p_keeper: keeperId }));
 }
 
-// ── Unstop add-by-link (request queue) ───────────────
-export async function queueUnstopRequest(url) {
+// ── Add-by-link (request queue) ──────────────────────
+// One queue, one table. The scheduled sync routes each URL: Unstop links to
+// the Unstop API, anything else to the generic web parser (scripts/lib/web).
+export async function queueLinkRequest(url) {
   if (isDemoMode()) throw new Error('offline');
   throwIfError(await supabase.from('sync_requests').insert({ url }));
 }
+// Back-compat alias for the original Unstop-only entry point.
+export const queueUnstopRequest = queueLinkRequest;

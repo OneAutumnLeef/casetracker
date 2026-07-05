@@ -16,9 +16,10 @@
 // for a deleted member to linger in a team.)
 import { openSupa, ok, fetchAllRows, daysAgoIso } from './lib/supa.mjs';
 import {
-  fetchSearchPage, fetchDetail, extractLookupKey, normalizeToRow,
+  fetchSearchPage, fetchDetail, extractLookupKey, normalizeToRow, isUnstopInput,
   indexExisting, upsertComp, fetchDedupeCandidates, isoToday, ALLOWED_SUBTYPES, MAX_PAGES,
 } from './lib/unstop.mjs';
+import { fetchWebCompetition, upsertWebComp } from './lib/web.mjs';
 
 const supa = openSupa();
 const isFullRun = process.env.FORCE_FULL === '1';
@@ -30,12 +31,19 @@ let queueErr = 0;
   const reqs = ok(await supa.from('sync_requests').select('*').eq('status', 'pending'));
   for (const r of reqs) {
     try {
-      const row = normalizeToRow(await fetchDetail(extractLookupKey(r.url)));
-      const index = indexExisting(await fetchDedupeCandidates(supa, row));
-      const res = await upsertComp(supa, index, row);
+      // Route: Unstop links/ids go through the Unstop API; anything else
+      // (insidekampus, generic web pages) through the generic web parser.
+      let res;
+      if (isUnstopInput(r.url)) {
+        const row = normalizeToRow(await fetchDetail(extractLookupKey(r.url)));
+        const index = indexExisting(await fetchDedupeCandidates(supa, row));
+        res = await upsertComp(supa, index, row);
+      } else {
+        res = await upsertWebComp(supa, await fetchWebCompetition(r.url));
+      }
       ok(await supa.from('sync_requests').delete().eq('id', r.id));
       queued++;
-      console.log(`queue: ${res.action} ${row.name}`);
+      console.log(`queue: ${res.action} ${res.name}`);
     } catch (e) {
       await supa.from('sync_requests').update({
         status: 'error', error: String(e?.message || e).slice(0, 300), processed_at: new Date().toISOString(),
