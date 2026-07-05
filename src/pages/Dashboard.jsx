@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAppData } from '../App';
-import { Trophy, Calendar, Award, Users, Search, Layers, AlertCircle, Plus, Star, Heart, Check, Zap, Link2 } from 'lucide-react';
-import { queueUnstopRequest } from '../firebase/services';
+import { Trophy, Calendar, Award, Users, Search, Layers, AlertCircle, Plus, Star, Heart, Check, Zap, Link2, Archive } from 'lucide-react';
+import { queueUnstopRequest, fetchArchivedCompetitions, teamsArray } from '../supabase/services';
 import Modal from '../components/Modal';
 import { deadlineInfo, daysUntil, formatDate } from '../utils';
 
@@ -16,19 +16,50 @@ export default function Dashboard({ onAdd }) {
   const [forYou, setForYou] = useState(false);
   const [showLinkModal, setShowLinkModal] = useState(false);
   const [flash, setFlash] = useState('');
+  const [archive, setArchive] = useState(null); // null = not loaded yet
+  const [archiveBusy, setArchiveBusy] = useState(false);
   const navigate = useNavigate();
 
   const toast = (msg) => { setFlash(msg); setTimeout(() => setFlash(''), 4500); };
+
+  // Old completed comps are archived out of the live listener; fetch them
+  // once, only when someone actually opens the Completed tab.
+  const loadArchive = async () => {
+    setArchiveBusy(true);
+    setArchive(await fetchArchivedCompetitions());
+    setArchiveBusy(false);
+  };
+  const visibleComps = useMemo(() => {
+    if (filter !== 'completed' || !archive) return competitions;
+    const liveIds = new Set(competitions.map((c) => c.id));
+    return [...competitions, ...archive.filter((c) => !liveIds.has(c.id))];
+  }, [competitions, archive, filter]);
 
   const allTags = useMemo(
     () => ['all', ...Array.from(new Set(competitions.flatMap((c) => c.tags || []))).sort()],
     [competitions],
   );
 
-  // The viewing member's relationship to a competition.
+  // Precomputed maps — statusFor/teamsFor were O(teams) per card per render,
+  // which hurts at batch scale.
+  const teamsByComp = useMemo(() => {
+    const map = {};
+    allTeams.forEach((t) => { (map[t.competitionId] ||= []).push(t); });
+    return map;
+  }, [allTeams]);
+  const myTeamByComp = useMemo(() => {
+    if (!viewMember) return {};
+    const map = {};
+    allTeams.forEach((t) => { if (t.memberIds?.includes(viewMember.id)) map[t.competitionId] ||= t; });
+    return map;
+  }, [allTeams, viewMember]);
+
   const statusFor = (c) => {
     if (!viewMember) return null;
-    const team = allTeams.find((t) => t.competitionId === c.id && t.memberIds?.includes(viewMember.id));
+    // Archived comps aren't in the live allTeams flatten — read their own doc.
+    const team = myTeamByComp[c.id]
+      || (c.archived ? teamsArray(c).find((t) => t.memberIds?.includes(viewMember.id)) : null)
+      || null;
     return { interested: (c.interestedIds || []).includes(viewMember.id), team, registered: !!team?.registered };
   };
 
@@ -37,12 +68,12 @@ export default function Dashboard({ onAdd }) {
   const isDone = (c) => c.status === 'completed' || (c.deadline && daysUntil(c.deadline) < 0);
   const completedCount = competitions.filter(isDone).length;
 
-  const filtered = competitions.filter((c) => {
+  const filtered = visibleComps.filter((c) => {
     const q = search.toLowerCase();
     if (q && !c.name?.toLowerCase().includes(q) && !c.organizer?.toLowerCase().includes(q)) return false;
     if (tag !== 'all' && !(c.tags || []).includes(tag)) return false;
     // Completed comps are hidden everywhere except the "Completed" filter.
-    if (filter === 'completed') { if (!isDone(c)) return false; }
+    if (filter === 'completed') { if (!isDone(c) && !c.archived) return false; }
     else {
       if (isDone(c)) return false;
       if (filter !== 'all' && c.status !== filter) return false;
@@ -58,8 +89,7 @@ export default function Dashboard({ onAdd }) {
     teams: allTeams.length,
   };
 
-  const teamsFor = (id) => allTeams.filter((t) => t.competitionId === id);
-  const peopleIn = (id) => new Set(teamsFor(id).flatMap((t) => t.memberIds || [])).size;
+  const teamsFor = (c) => teamsByComp[c.id] || (c.archived ? teamsArray(c) : []);
 
   // Things the viewing member should act on: soon deadlines where they're
   // interested or on a team but not yet registered.
@@ -140,9 +170,14 @@ export default function Dashboard({ onAdd }) {
       )}
 
       {filter === 'completed' && (
-        <p className="muted sm" style={{ marginTop: -6, marginBottom: 20 }}>
-          Archive — past &amp; closed competitions, hidden from the main view.
-        </p>
+        <div className="archive-bar">
+          <p className="muted sm">Archive — past &amp; closed competitions, hidden from the main view.</p>
+          {archive === null && (
+            <button className="btn btn-secondary slim" onClick={loadArchive} disabled={archiveBusy}>
+              <Archive size={14} /> {archiveBusy ? 'Loading…' : 'Load older seasons'}
+            </button>
+          )}
+        </div>
       )}
 
       {loading ? (
@@ -152,14 +187,14 @@ export default function Dashboard({ onAdd }) {
       ) : filtered.length === 0 ? (
         <div className="empty-card">
           <Trophy size={44} />
-          <h3>{forYou ? `Nothing for ${viewMember.name.split(' ')[0]} yet` : 'No competitions match'}</h3>
-          <p>{forYou ? 'Flag interest or join a team from any competition.' : 'Try clearing filters, or add a new competition.'}</p>
-          {!forYou && <button className="btn btn-primary" onClick={onAdd}><Plus size={16} /> Add competition</button>}
+          <h3>{forYou && viewMember ? `Nothing for ${viewMember.name.split(' ')[0]} yet` : 'No competitions match'}</h3>
+          <p>{forYou && viewMember ? 'Flag interest or join a team from any competition.' : 'Try clearing filters, or add a new competition.'}</p>
+          {!(forYou && viewMember) && <button className="btn btn-primary" onClick={onAdd}><Plus size={16} /> Add competition</button>}
         </div>
       ) : (
         <div className="comp-grid">
           {filtered.map((c) => {
-            const teams = teamsFor(c.id);
+            const teams = teamsFor(c);
             const dl = deadlineInfo(c.deadline);
             const st = statusFor(c);
             const interestedCount = c.interestedIds?.length || 0;

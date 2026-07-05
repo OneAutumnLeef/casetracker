@@ -6,17 +6,18 @@ import {
 } from '@dnd-kit/core';
 import { useAppData } from '../App';
 import {
-  getCompetition, subscribeTeams, addTeam, updateTeam, deleteTeam, moveMemberToTeam, deleteCompetition, setInterest,
-} from '../firebase/services';
+  getCompetition, subscribeCompetition, teamsArray, addTeam, updateTeam, deleteTeam, moveMemberToTeam,
+  applyTeamAssignments, newTeamId, deleteCompetition, setInterest,
+} from '../supabase/services';
 import {
-  ArrowLeft, Plus, Trash2, ExternalLink, Users, Layers, Calendar, Award, Edit3, AlertCircle,
+  ArrowLeft, Plus, Trash2, ExternalLink, Users, Calendar, Award, Edit3, AlertCircle,
   Lock, Unlock, Shuffle, Wand2, Copy, Download, GripVertical, Check, Crown, ChevronDown, Star, Heart,
 } from 'lucide-react';
 import Avatar from '../components/Avatar';
 import CompositionBar from '../components/CompositionBar';
 import Timeline from '../components/Timeline';
 import CompetitionFormModal from '../components/CompetitionFormModal';
-import { composition, deadlineInfo, formatDate, domainColor, domainAbbr, domainCounts } from '../utils';
+import { composition, deadlineInfo, formatDate, domainColor, domainAbbr, domainCounts, sectionsIn, sectionLabel } from '../utils';
 
 const shuffle = (arr) => {
   const a = [...arr];
@@ -25,27 +26,39 @@ const shuffle = (arr) => {
 };
 
 const RESULTS = ['', 'qualified', 'finalist', 'winner', 'runner-up', 'eliminated'];
+const POOL_RENDER_CAP = 80; // drag chips are heavy; search/filters narrow the rest
+
+const MOVE_TOASTS = {
+  full: (t, max) => `${t} is full (max ${max}).`,
+  locked: (t) => `${t} is locked.`,
+  missing: () => 'That team no longer exists.',
+};
 
 export default function CompetitionPage() {
   const { id } = useParams();
-  const { members, competitions, viewMember } = useAppData();
+  const { members, competitions, viewMember, user, isAdmin } = useAppData();
   const navigate = useNavigate();
   const [comp, setComp] = useState(null);
-  const [teams, setTeams] = useState([]);
   const [showAddTeam, setShowAddTeam] = useState(false);
   const [teamName, setTeamName] = useState('');
   const [showEdit, setShowEdit] = useState(false);
   const [activeMember, setActiveMember] = useState(null);
   const [flash, setFlash] = useState('');
   const [poolSearch, setPoolSearch] = useState('');
+  const [poolSection, setPoolSection] = useState('all');
   const [poolInterestedOnly, setPoolInterestedOnly] = useState(false);
 
+  // Live copy from the collection listener; for comps outside the live set
+  // (archive deep links) a single-doc listener keeps edits reflecting in the
+  // UI instead of rendering a frozen one-time fetch.
+  const inLiveList = competitions.some((c) => c.id === id);
   const competition = competitions.find((c) => c.id === id) || comp;
+  const teams = useMemo(() => (competition ? teamsArray(competition) : []), [competition]);
 
   useEffect(() => {
-    getCompetition(id).then(setComp);
-    return subscribeTeams(id, setTeams);
-  }, [id]);
+    if (inLiveList) return;
+    return subscribeCompetition(id, setComp);
+  }, [id, inLiveList]);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -58,96 +71,119 @@ export default function CompetitionPage() {
   const memberById = useMemo(() => Object.fromEntries(members.map((m) => [m.id, m])), [members]);
   const getMember = (mid) => memberById[mid];
   const maxSize = competition?.teamSize || 0;
+  const canManage = isAdmin || (competition?.createdBy && competition.createdBy === user?.uid);
 
   const interestedIds = useMemo(() => new Set(competition?.interestedIds || []), [competition]);
   const assignedIds = useMemo(() => new Set(teams.flatMap((t) => t.memberIds || [])), [teams]);
-  const unassigned = members.filter((m) => !assignedIds.has(m.id));
-  const interestedFreeCount = unassigned.filter((m) => interestedIds.has(m.id)).length;
-  const filteredPool = unassigned
+  const unassigned = useMemo(() => members.filter((m) => !assignedIds.has(m.id)), [members, assignedIds]);
+  const interestedFreeCount = useMemo(() => unassigned.filter((m) => interestedIds.has(m.id)).length, [unassigned, interestedIds]);
+  const sections = useMemo(() => sectionsIn(members), [members]);
+  const filteredPool = useMemo(() => unassigned
     .filter((m) => m.name?.toLowerCase().includes(poolSearch.toLowerCase()))
+    .filter((m) => poolSection === 'all' || m.section === poolSection)
     .filter((m) => !poolInterestedOnly || interestedIds.has(m.id))
-    .sort((a, b) => (interestedIds.has(b.id) ? 1 : 0) - (interestedIds.has(a.id) ? 1 : 0) || a.name.localeCompare(b.name));
+    .sort((a, b) => (interestedIds.has(b.id) ? 1 : 0) - (interestedIds.has(a.id) ? 1 : 0) || a.name.localeCompare(b.name)),
+  [unassigned, poolSearch, poolSection, poolInterestedOnly, interestedIds]);
   const myInterest = viewMember ? interestedIds.has(viewMember.id) : false;
 
-  const toggleMyInterest = async () => {
-    if (!viewMember) return;
-    await setInterest(id, viewMember.id, !myInterest);
-    showToast(!myInterest ? `${viewMember.name} marked interested.` : 'Interest removed.');
+  const toggleInterestFor = async (member) => {
+    const on = !interestedIds.has(member.id);
+    try {
+      await setInterest(id, member.id, on);
+      showToast(on ? `${member.name} marked interested.` : `${member.name}'s interest removed.`);
+    } catch { showToast('Could not update interest — try again.'); }
   };
 
   if (!competition) return <div className="animate-fade-up"><p className="muted">Loading…</p></div>;
 
   // ── Drag handling ──────────────────────────────────
+  const doMove = async (memberId, targetTeamId) => {
+    try {
+      const res = await moveMemberToTeam(id, memberId, targetTeamId);
+      if (!res.ok) {
+        const team = teams.find((t) => t.id === targetTeamId);
+        showToast(MOVE_TOASTS[res.reason]?.(team?.name || 'Team', maxSize) || 'Could not move.');
+      }
+    } catch {
+      showToast('Move didn’t save (busy or offline) — try again.');
+    }
+  };
   const onDragStart = ({ active }) => setActiveMember(getMember(active.data.current.memberId));
   const onDragEnd = async ({ active, over }) => {
     setActiveMember(null);
     if (!over) return;
     const memberId = active.data.current.memberId;
-    if (over.id === 'pool') { await moveMemberToTeam(memberId, null, teams); return; }
+    if (over.id === 'pool') { await doMove(memberId, null); return; }
     if (String(over.id).startsWith('team:')) {
       const teamId = String(over.id).slice(5);
       const team = teams.find((t) => t.id === teamId);
       if (!team || team.locked || team.memberIds?.includes(memberId)) return;
       if (maxSize > 0 && (team.memberIds?.length || 0) >= maxSize) { showToast(`${team.name} is full (max ${maxSize}).`); return; }
-      await moveMemberToTeam(memberId, teamId, teams);
+      await doMove(memberId, teamId);
     }
   };
 
   // ── Team ops ───────────────────────────────────────
   const handleAddTeam = async () => {
     const name = teamName.trim() || `Team ${teams.length + 1}`;
-    await addTeam({ name, competitionId: id, memberIds: [], registered: false, round: 0, result: '', locked: false, leadId: '', notes: '' });
+    try { await addTeam(id, { name }); } catch { showToast('Could not create the team — try again.'); }
     setTeamName('');
     setShowAddTeam(false);
   };
 
-  const removeFromTeam = async (team, memberId) => {
-    await updateTeam(team.id, {
-      memberIds: team.memberIds.filter((m) => m !== memberId),
-      leadId: team.leadId === memberId ? '' : team.leadId,
-    });
-  };
+  const removeFromTeam = (_team, memberId) => doMove(memberId, null);
 
-  // Fill unassigned members into existing teams, balancing gender + background.
+  // Fill open teams with a balanced mix of INTERESTED free people. (At batch
+  // scale, pulling from all 500 free members would draft people who never
+  // opted in — interest is the opt-in.)
   const autoBalance = async () => {
     const openTeams = teams.filter((t) => !t.locked && (maxSize <= 0 || (t.memberIds?.length || 0) < maxSize));
     if (!openTeams.length) return showToast('No open teams to fill. Create a team first.');
-    if (!unassigned.length) return showToast('Everyone is already on a team.');
+    const pool = unassigned.filter((m) => interestedIds.has(m.id));
+    if (!pool.length) return showToast('No interested free people to place. (Auto-balance only drafts interested folks.)');
     const assign = Object.fromEntries(teams.map((t) => [t.id, [...(t.memberIds || [])]]));
-    for (const m of interleaveByCategory(unassigned)) {
+    for (const m of interleaveByCategory(pool)) {
       const cand = openTeams.filter((t) => maxSize <= 0 || assign[t.id].length < maxSize)
         .sort((a, b) => assign[a.id].length - assign[b.id].length);
       if (!cand.length) break;
       assign[cand[0].id].push(m.id);
     }
-    await Promise.all(teams.filter((t) => assign[t.id].length !== (t.memberIds?.length || 0))
-      .map((t) => updateTeam(t.id, { memberIds: assign[t.id] })));
-    showToast('Filled open teams with a balanced mix.');
+    const changed = Object.fromEntries(
+      teams.filter((t) => assign[t.id].length !== (t.memberIds?.length || 0)).map((t) => [t.id, assign[t.id]]),
+    );
+    if (!Object.keys(changed).length) return showToast('All open teams are already full.');
+    try {
+      await applyTeamAssignments(id, { assignments: changed });
+      showToast('Filled open teams with a balanced mix of interested people.');
+    } catch { showToast('Auto-balance didn’t save — try again.'); }
   };
 
-  // Pull everyone out and redistribute across balanced teams (creates teams as needed).
+  // Reshuffle the people involved in THIS comp (interested or already teamed)
+  // into fresh balanced teams. One atomic write.
   const shuffleEveryone = async () => {
-    if (!members.length) return;
-    if (!confirm('Reshuffle EVERYONE into fresh balanced teams? Locked teams are left untouched.')) return;
-    const lockedTeams = teams.filter((t) => t.locked);
-    const lockedIds = new Set(lockedTeams.flatMap((t) => t.memberIds || []));
-    const pool = members.filter((m) => !lockedIds.has(m.id));
+    const lockedIds = new Set(teams.filter((t) => t.locked).flatMap((t) => t.memberIds || []));
+    const involved = members.filter((m) => !lockedIds.has(m.id) && (interestedIds.has(m.id) || assignedIds.has(m.id)));
+    if (!involved.length) return showToast('Nobody to shuffle — no interested or teamed people yet.');
+    if (!confirm(`Reshuffle ${involved.length} involved people (interested + teamed) into fresh balanced teams? Locked teams are left untouched.`)) return;
     const openTeams = teams.filter((t) => !t.locked);
-    const per = maxSize > 0 ? maxSize : Math.max(2, Math.ceil(pool.length / Math.max(1, openTeams.length || 1)));
-    const needed = Math.max(openTeams.length, Math.ceil(pool.length / per));
-
-    let targets = [...openTeams];
+    const per = maxSize > 0 ? maxSize : Math.max(2, Math.ceil(involved.length / Math.max(1, openTeams.length || 1)));
+    const needed = Math.max(openTeams.length, Math.ceil(involved.length / per));
+    const newTeams = [];
+    const targets = [...openTeams.map((t) => t.id)];
     for (let i = openTeams.length; i < needed; i++) {
-      const created = await addTeam({ name: `Team ${teams.length + (i - openTeams.length) + 1}`, competitionId: id, memberIds: [], registered: false, round: 0, result: '', locked: false, leadId: '', notes: '' });
-      if (created) targets.push(created);
+      const tid = newTeamId();
+      newTeams.push({ id: tid, name: `Team ${i + 1}` });
+      targets.push(tid);
     }
-    const assign = Object.fromEntries(targets.map((t) => [t.id, []]));
-    for (const m of interleaveByCategory(pool)) {
-      const cand = targets.filter((t) => assign[t.id].length < per).sort((a, b) => assign[a.id].length - assign[b.id].length);
-      (cand[0] ? assign[cand[0].id] : assign[targets[0].id]).push(m.id);
+    const assign = Object.fromEntries(targets.map((tid) => [tid, []]));
+    for (const m of interleaveByCategory(involved)) {
+      const cand = targets.filter((tid) => assign[tid].length < per).sort((a, b) => assign[a].length - assign[b].length);
+      assign[cand[0] || targets[0]].push(m.id);
     }
-    await Promise.all(targets.map((t) => updateTeam(t.id, { memberIds: assign[t.id], leadId: '' })));
-    showToast('Reshuffled everyone into balanced teams.');
+    try {
+      await applyTeamAssignments(id, { assignments: assign, newTeams, clearLeads: true });
+      showToast('Reshuffled into balanced teams.');
+    } catch { showToast('Shuffle didn’t save — try again.'); }
   };
 
   // ── Share / export ─────────────────────────────────
@@ -159,10 +195,10 @@ export default function CompetitionPage() {
     (t.memberIds?.length ? t.memberIds.map((mid) => `• ${getMember(mid)?.name || '—'}${t.leadId === mid ? ' (lead)' : ''}`).join('\n') : '(no members yet)');
   const copyAll = () => copy(`${competition.name}\n\n${teams.map(rosterText).join('\n\n')}`);
   const exportCsv = () => {
-    const rows = [['Team', 'Member', 'Gender', 'Background', 'Domain', 'Lead', 'Registered', 'Round', 'Result']];
+    const rows = [['Team', 'Member', 'Section', 'Gender', 'Background', 'Domain', 'Lead', 'Registered', 'Round', 'Result']];
     teams.forEach((t) => (t.memberIds?.length ? t.memberIds : ['']).forEach((mid) => {
       const m = getMember(mid);
-      rows.push([t.name, m?.name || '', m?.gender || '', m?.background || '', m?.domain || '', t.leadId === mid ? 'yes' : '', t.registered ? 'yes' : 'no', t.round || 0, t.result || '']);
+      rows.push([t.name, m?.name || '', m?.section || '', m?.gender || '', m?.background || '', m?.domain || '', t.leadId === mid ? 'yes' : '', t.registered ? 'yes' : 'no', t.round || 0, t.result || '']);
     }));
     const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
@@ -172,7 +208,11 @@ export default function CompetitionPage() {
   };
 
   const handleDeleteComp = async () => {
-    if (confirm('Delete this competition and all its teams?')) { await deleteCompetition(id); navigate('/'); }
+    if (!confirm('Delete this competition and all its teams?')) return;
+    try {
+      await deleteCompetition(id, { seedKey: competition.seedKey, canTombstone: isAdmin });
+      navigate('/');
+    } catch { showToast('Delete failed — only admins (or whoever added it) can delete a competition.'); }
   };
 
   const dl = deadlineInfo(competition.deadline);
@@ -218,11 +258,11 @@ export default function CompetitionPage() {
               <Heart size={15} /> <strong>{interestedIds.size}</strong> interested{interestedFreeCount > 0 ? ` · ${interestedFreeCount} still free` : ''}
             </span>
             {viewMember ? (
-              <button className={`btn ${myInterest ? 'btn-secondary' : 'btn-primary'} interest-toggle`} onClick={toggleMyInterest}>
+              <button className={`btn ${myInterest ? 'btn-secondary' : 'btn-primary'} interest-toggle`} onClick={() => toggleInterestFor(viewMember)}>
                 <Star size={15} className={myInterest ? 'filled' : ''} /> {myInterest ? "You're in" : "I'm interested"}
               </button>
             ) : (
-              <span className="muted sm">Pick yourself in the top bar to flag interest.</span>
+              <span className="muted sm">Link your roster entry (top-right) to flag interest for yourself.</span>
             )}
           </div>
 
@@ -230,15 +270,19 @@ export default function CompetitionPage() {
           <div className="builder-head">
             <h2 className="section-title sm">Teams ({teams.length})</h2>
             <div className="builder-actions">
-              <button className="btn btn-secondary" onClick={autoBalance} title="Fill open teams with a balanced mix"><Wand2 size={15} /> Auto-balance</button>
-              <button className="btn btn-secondary" onClick={shuffleEveryone} title="Reshuffle everyone into fresh teams"><Shuffle size={15} /> Shuffle</button>
+              {canManage && (
+                <>
+                  <button className="btn btn-secondary" onClick={autoBalance} title="Fill open teams with a balanced mix of interested people"><Wand2 size={15} /> Auto-balance</button>
+                  <button className="btn btn-secondary" onClick={shuffleEveryone} title="Reshuffle interested + teamed people into fresh teams"><Shuffle size={15} /> Shuffle</button>
+                </>
+              )}
               <button className="btn btn-primary" onClick={() => setShowAddTeam(true)}><Plus size={15} /> New team</button>
             </div>
           </div>
 
-          {(unassigned.length > 0 || fullTeams > 0) && (
+          {(interestedFreeCount > 0 || fullTeams > 0) && (
             <div className="builder-hints">
-              {unassigned.length > 0 && <span className="hint"><AlertCircle size={13} /> {unassigned.length} member{unassigned.length !== 1 ? 's' : ''} without a team</span>}
+              {interestedFreeCount > 0 && <span className="hint"><AlertCircle size={13} /> {interestedFreeCount} interested {interestedFreeCount !== 1 ? 'people' : 'person'} without a team</span>}
               {fullTeams > 0 && <span className="hint ok"><Check size={13} /> {fullTeams} team{fullTeams !== 1 ? 's' : ''} at full size</span>}
             </div>
           )}
@@ -254,6 +298,10 @@ export default function CompetitionPage() {
                 interestedIds={interestedIds}
                 interestedOnly={poolInterestedOnly}
                 setInterestedOnly={setPoolInterestedOnly}
+                sections={sections}
+                section={poolSection}
+                setSection={setPoolSection}
+                onToggleInterest={toggleInterestFor}
               />
 
               <div className="teams-area">
@@ -261,7 +309,7 @@ export default function CompetitionPage() {
                   <div className="empty-card slim">
                     <Users size={40} />
                     <h3>No teams yet</h3>
-                    <p>Create a team and drag members in — or hit Shuffle to auto-form balanced teams.</p>
+                    <p>Create a team and drag members in{canManage ? ' — or hit Shuffle to auto-form balanced teams' : ''}.</p>
                     <button className="btn btn-primary" onClick={() => setShowAddTeam(true)}><Plus size={16} /> New team</button>
                   </div>
                 ) : (
@@ -309,7 +357,7 @@ export default function CompetitionPage() {
               <button className="btn btn-secondary full" onClick={copyAll}><Copy size={15} /> Copy all teams</button>
               <button className="btn btn-secondary full" onClick={exportCsv}><Download size={15} /> Export CSV</button>
               <button className="btn btn-secondary full" onClick={() => setShowEdit(true)}><Edit3 size={15} /> Edit competition</button>
-              <button className="btn btn-danger full" onClick={handleDeleteComp}><Trash2 size={15} /> Delete</button>
+              {canManage && <button className="btn btn-danger full" onClick={handleDeleteComp}><Trash2 size={15} /> Delete</button>}
             </div>
           </div>
 
@@ -342,13 +390,18 @@ export default function CompetitionPage() {
 }
 
 // ── Pool (droppable list of free members) ────────────
-function PoolZone({ count, interestedCount, search, setSearch, members, interestedIds, interestedOnly, setInterestedOnly }) {
+function PoolZone({
+  count, interestedCount, search, setSearch, members, interestedIds,
+  interestedOnly, setInterestedOnly, sections, section, setSection, onToggleInterest,
+}) {
   const { setNodeRef, isOver } = useDroppable({ id: 'pool' });
+  const shown = members.slice(0, POOL_RENDER_CAP);
+  const hidden = members.length - shown.length;
   return (
     <div className="pool">
       <div className="pool-head">
         <h3>Free members <span className="count-badge">{count}</span></h3>
-        <p className="muted sm">Drag people into a team. <Star size={11} className="inline-star" /> = interested.</p>
+        <p className="muted sm">Drag people into a team. Tap the <Star size={11} className="inline-star" /> to mark someone interested.</p>
       </div>
       <div className="pool-controls">
         <input className="form-input pool-search" placeholder="Search…" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -358,11 +411,26 @@ function PoolZone({ count, interestedCount, search, setSearch, members, interest
           </button>
         )}
       </div>
+      {sections.length > 0 && (
+        <div className="pool-sections">
+          <button className={`filter-chip subtle${section === 'all' ? ' active' : ''}`} onClick={() => setSection('all')}>All</button>
+          {sections.map((s) => (
+            <button key={s} className={`filter-chip subtle${section === s ? ' active' : ''}`} onClick={() => setSection(section === s ? 'all' : s)}>
+              {sectionLabel(s)}
+            </button>
+          ))}
+        </div>
+      )}
       <div ref={setNodeRef} className={`pool-list${isOver ? ' over' : ''}`}>
         {members.length === 0 ? (
           <div className="pool-empty">{count === 0 ? 'Everyone is on a team 🎉' : (interestedOnly ? 'No interested people free' : 'No matches')}</div>
         ) : (
-          members.map((m) => <DraggableMember key={m.id} member={m} interested={interestedIds.has(m.id)} />)
+          <>
+            {shown.map((m) => (
+              <DraggableMember key={m.id} member={m} interested={interestedIds.has(m.id)} onToggleInterest={onToggleInterest} />
+            ))}
+            {hidden > 0 && <div className="pool-empty">+{hidden} more — search or filter to narrow.</div>}
+          </>
         )}
       </div>
     </div>
@@ -370,7 +438,7 @@ function PoolZone({ count, interestedCount, search, setSearch, members, interest
 }
 
 // ── Draggable member chip ────────────────────────────
-function DraggableMember({ member, isLead, onRemove, locked, interested }) {
+function DraggableMember({ member, isLead, onRemove, locked, interested, onToggleInterest }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `member:${member.id}`, data: { memberId: member.id }, disabled: locked,
   });
@@ -380,7 +448,14 @@ function DraggableMember({ member, isLead, onRemove, locked, interested }) {
       <Avatar member={member} size={26} />
       <Link to={`/member/${member.id}`} className="chip-name" onClick={(e) => e.stopPropagation()}>{member.name}</Link>
       <span className="chip-tags">
-        {interested && <Star size={12} className="chip-star" title="Interested" />}
+        {onToggleInterest ? (
+          <button
+            className={`chip-star-btn${interested ? ' on' : ''}`}
+            title={interested ? 'Remove interest' : 'Mark interested'}
+            onClick={(e) => { e.stopPropagation(); onToggleInterest(member); }}
+          ><Star size={12} /></button>
+        ) : (interested && <Star size={12} className="chip-star" title="Interested" />)}
+        {member.section && <span className="chip-bg" title={sectionLabel(member.section)}>{member.section}</span>}
         <span className={`dot ${member.gender}`} title={member.gender} />
         <span className="chip-bg">{member.background === 'engineering' ? 'E' : 'N'}</span>
         <span className="chip-domain" style={{ color: domainColor(member.domain) }} title={member.domain || 'General'}>{domainAbbr(member.domain)}</span>
@@ -405,12 +480,16 @@ function TeamCard({ team, comp, getMember, onRemove, onCopy, showToast }) {
   const c = composition(teamMembers);
   const skew = c.total >= 2 && (c.eng === 0 || c.nonEng === 0); // single-background team
 
+  const patch = async (data) => {
+    try { await updateTeam(comp.id, team.id, data); }
+    catch { showToast('Change didn’t save — try again.'); }
+  };
   const saveName = async () => {
     setEditName(false);
-    if (name.trim() && name !== team.name) await updateTeam(team.id, { name: name.trim() });
+    if (name.trim() && name !== team.name) await patch({ name: name.trim() });
     else setName(team.name);
   };
-  const setLead = async (mid) => updateTeam(team.id, { leadId: team.leadId === mid ? '' : mid });
+  const setLead = (mid) => patch({ leadId: team.leadId === mid ? '' : mid });
 
   return (
     <div className={`team-card${team.locked ? ' locked' : ''}${isOver ? ' over' : ''}`}>
@@ -425,11 +504,14 @@ function TeamCard({ team, comp, getMember, onRemove, onCopy, showToast }) {
           <span className={`size-badge${full ? ' full' : ''}${under ? ' under' : ''}`}>
             {count}{max > 0 ? `/${max}` : ''}
           </span>
-          <button className="icon-btn" title={team.locked ? 'Unlock' : 'Lock team'} onClick={() => updateTeam(team.id, { locked: !team.locked })}>
+          <button className="icon-btn" title={team.locked ? 'Unlock' : 'Lock team'} onClick={() => patch({ locked: !team.locked })}>
             {team.locked ? <Lock size={15} /> : <Unlock size={15} />}
           </button>
           <button className="icon-btn" title="Copy roster" onClick={onCopy}><Copy size={15} /></button>
-          <button className="icon-btn danger" title="Delete team" onClick={() => confirm(`Delete ${team.name}?`) && deleteTeam(team.id)}><Trash2 size={15} /></button>
+          <button className="icon-btn danger" title="Delete team"
+            onClick={() => confirm(`Delete ${team.name}?`) && deleteTeam(comp.id, team.id).catch(() => showToast('Delete didn’t save — try again.'))}>
+            <Trash2 size={15} />
+          </button>
         </div>
       </div>
 
@@ -474,22 +556,22 @@ function TeamCard({ team, comp, getMember, onRemove, onCopy, showToast }) {
 
       {expanded && (
         <div className="status-panel">
-          <button className={`pill-toggle${team.registered ? ' on' : ''}`} onClick={() => updateTeam(team.id, { registered: !team.registered })}>
+          <button className={`pill-toggle${team.registered ? ' on' : ''}`} onClick={() => patch({ registered: !team.registered })}>
             {team.registered ? <Check size={13} /> : null} Registered
           </button>
           {comp.rounds > 0 && (
             <div className="round-stepper">
               <span>Round</span>
-              <button onClick={() => updateTeam(team.id, { round: Math.max(0, (team.round || 0) - 1) })}>−</button>
+              <button onClick={() => patch({ round: Math.max(0, (team.round || 0) - 1) })}>−</button>
               <strong>{team.round || 0}/{comp.rounds}</strong>
-              <button onClick={() => updateTeam(team.id, { round: Math.min(comp.rounds, (team.round || 0) + 1) })}>+</button>
+              <button onClick={() => patch({ round: Math.min(comp.rounds, (team.round || 0) + 1) })}>+</button>
             </div>
           )}
-          <select className="form-input slim" value={team.result || ''} onChange={(e) => updateTeam(team.id, { result: e.target.value })}>
+          <select className="form-input slim" value={team.result || ''} onChange={(e) => patch({ result: e.target.value })}>
             {RESULTS.map((r) => <option key={r} value={r}>{r ? r.charAt(0).toUpperCase() + r.slice(1) : 'Result —'}</option>)}
           </select>
-          <textarea className="form-input slim" placeholder="Notes (mentor, submission link…)" defaultValue={team.notes || ''}
-            onBlur={(e) => e.target.value !== (team.notes || '') && updateTeam(team.id, { notes: e.target.value })} />
+          <textarea className="form-input slim" placeholder="Notes (mentor, submission link…)" defaultValue={team.notes || ''} maxLength={2000}
+            onBlur={(e) => e.target.value !== (team.notes || '') && patch({ notes: e.target.value })} />
         </div>
       )}
     </div>

@@ -1,0 +1,49 @@
+name: Backup
+
+# Encrypted Supabase dump every 6 hours — the recovery lever against
+# vandalism or bulk mistakes with the whole batch editing shared data.
+# Blast radius = one backup window (6h), retention = 90 days.
+#
+# REQUIRED secrets:
+#   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
+#   BACKUP_KEY — passphrase; artifacts are AES-256-GCM encrypted because
+#                artifacts on a PUBLIC repo are downloadable by anyone (the
+#                dump contains the batch roster: names + emails).
+#
+# Restore: download the artifact, then
+#   BACKUP_KEY=… node scripts/restore-backup.mjs <file> --comp <id>   (surgical)
+on:
+  schedule:
+    - cron: "23 2,8,14,20 * * *" # every 6h, offset from the sync crons
+  workflow_dispatch:
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --omit=dev --ignore-scripts
+      - name: Dump Supabase
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          BACKUP_KEY: ${{ secrets.BACKUP_KEY }}
+        run: |
+          if [ -z "$BACKUP_KEY" ]; then
+            echo "::error::BACKUP_KEY secret is not set — refusing to upload an unencrypted roster dump to a public repo."
+            exit 1
+          fi
+          node scripts/backup.mjs backups/casetracker-backup.json.enc
+      - uses: actions/upload-artifact@v4
+        with:
+          name: supabase-backup-${{ github.run_id }}
+          path: backups/casetracker-backup.json.enc
+          retention-days: 90

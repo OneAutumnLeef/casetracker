@@ -1,51 +1,63 @@
 #!/usr/bin/env node
-// Full Unstop sync — the engine behind the GitHub Action. Three passes:
-//   1. Drain the `syncRequests` queue (in-app "Add by link" writes to it).
-//   2. Bulk search sync of open case competitions.
-//   3. Auto-close synced comps whose deadline passed and dropped out of search.
-// Uses the Firebase web SDK + open rules — no service account, no Blaze.
+// Unstop sync — the engine behind the GitHub Action (Supabase edition).
+//
+// Every run (crons :11 and :41):
+//   1. Drain the `sync_requests` queue (in-app "Add by link").
+// Full runs only (the every-2-hours cron sets FORCE_FULL=1, or set it locally):
+//   2. Bulk search sync of open case competitions — diff-aware: writes ONLY
+//      rows whose volatile fields actually changed, so the bot doesn't spam
+//      realtime events at every connected client.
+//   3. Auto-close synced comps whose deadline passed.
+//   4. Archive: completed comps >30 days past deadline drop out of the
+//      client's live query (archived = true).
+//   5. Queue GC: delete error'd sync_requests older than 7 days.
+//
+// (The old ghost-member GC is gone: Postgres FK cascades make it impossible
+// for a deleted member to linger in a team.)
+import { openSupa, ok, fetchAllRows, daysAgoIso } from './lib/supa.mjs';
 import {
-  collection, getDocs, query, where, updateDoc, deleteDoc, serverTimestamp,
-} from 'firebase/firestore';
-import {
-  getDb, terminate, fetchSearchPage, fetchDetail, extractLookupKey, normalize,
-  indexExisting, upsert, isNotFound, isoToday, ALLOWED_SUBTYPES, MAX_PAGES,
+  fetchSearchPage, fetchDetail, extractLookupKey, normalizeToRow,
+  indexExisting, upsertComp, fetchDedupeCandidates, isoToday, ALLOWED_SUBTYPES, MAX_PAGES,
 } from './lib/unstop.mjs';
 
-const db = getDb();
-
-// One snapshot up front — powers dedupe (passes 1 & 2) and auto-close (pass 3).
-const snap = await getDocs(collection(db, 'competitions'));
-const index = indexExisting(snap.docs);
-const seen = new Set();
+const supa = openSupa();
+const isFullRun = process.env.FORCE_FULL === '1';
 
 // ── 1. drain add-by-link queue ───────────────────────
 let queued = 0;
 let queueErr = 0;
-try {
-  const reqs = await getDocs(query(collection(db, 'syncRequests'), where('status', '==', 'pending')));
-  for (const r of reqs.docs) {
-    const url = r.data().url;
+{
+  const reqs = ok(await supa.from('sync_requests').select('*').eq('status', 'pending'));
+  for (const r of reqs) {
     try {
-      const ndoc = normalize(await fetchDetail(extractLookupKey(url)));
-      const res = await upsert(db, index, ndoc);
-      seen.add(ndoc.unstopId);
-      await deleteDoc(r.ref); // processed → remove from queue
+      const row = normalizeToRow(await fetchDetail(extractLookupKey(r.url)));
+      const index = indexExisting(await fetchDedupeCandidates(supa, row));
+      const res = await upsertComp(supa, index, row);
+      ok(await supa.from('sync_requests').delete().eq('id', r.id));
       queued++;
-      console.log(`queue: ${res.action} ${ndoc.name}`);
+      console.log(`queue: ${res.action} ${row.name}`);
     } catch (e) {
-      await updateDoc(r.ref, { status: 'error', error: String(e?.message || e).slice(0, 300), processedAt: serverTimestamp() });
+      await supa.from('sync_requests').update({
+        status: 'error', error: String(e?.message || e).slice(0, 300), processed_at: new Date().toISOString(),
+      }).eq('id', r.id);
       queueErr++;
-      console.log(`queue error (${url}): ${e?.message || e}`);
+      console.log(`queue error (${r.url}): ${e?.message || e}`);
     }
   }
-} catch (e) {
-  console.log(`queue skipped: ${e?.message || e}`);
 }
 
-// ── 2. bulk search sync ──────────────────────────────
-let added = 0;
-let updated = 0;
+if (!isFullRun) {
+  console.log(`Queue-only run done — queue:${queued} (${queueErr} err). Full syncs run on the every-2-hours cron (or FORCE_FULL=1).`);
+  process.exit(0);
+}
+
+// ── 2. bulk search sync (diff-aware) ─────────────────
+const existing = await fetchAllRows(() => supa.from('competitions')
+  .select('id, unstop_id, name, external_link, deadline, status, prize, register_count, views_count, archived, source')
+  .order('id'));
+const index = indexExisting(existing);
+const seen = new Set();
+let added = 0, updated = 0, unchanged = 0;
 let page = 1;
 while (page <= MAX_PAGES) {
   const envelope = (await fetchSearchPage(page))?.data ?? {};
@@ -53,29 +65,45 @@ while (page <= MAX_PAGES) {
   if (items.length === 0) break;
   for (const raw of items) {
     if (!ALLOWED_SUBTYPES.has(raw.subtype)) continue;
-    const ndoc = normalize(raw);
-    seen.add(ndoc.unstopId);
-    const res = await upsert(db, index, ndoc);
-    if (res.action === 'added') added++; else updated++;
+    const row = normalizeToRow(raw);
+    seen.add(row.unstop_id);
+    const res = await upsertComp(supa, index, row);
+    if (res.action === 'added') added++;
+    else if (res.action === 'updated') updated++;
+    else unchanged++;
   }
   const lastPage = Number(envelope.last_page) || page;
   if (page >= lastPage) break;
   page++;
 }
 
-// ── 3. auto-close (from the start-of-run snapshot) ───
+// ── 3. auto-close (unstop comps that dropped out of the open search) ──
 const today = isoToday();
 let closed = 0;
-await Promise.all(snap.docs.map(async (d) => {
-  const data = d.data();
-  const uid = data.unstopId ? String(data.unstopId) : null;
-  if (data.source !== 'unstop' || !uid || seen.has(uid)) return;
-  if (data.status !== 'completed' && data.deadline && data.deadline < today) {
-    try { await updateDoc(d.ref, { status: 'completed' }); closed++; }
-    catch (e) { if (!isNotFound(e)) throw e; } // deleted mid-run → ignore
+for (const r of existing) {
+  if (r.archived || r.source !== 'unstop' || !r.unstop_id || seen.has(String(r.unstop_id))) continue;
+  if (r.status !== 'completed' && r.deadline && r.deadline < today) {
+    const { error } = await supa.from('competitions').update({ status: 'completed' }).eq('id', r.id);
+    if (!error) closed++;
   }
-}));
+}
 
-console.log(`Sync done — queue:${queued} (${queueErr} err) · added:${added} · updated:${updated} · closed:${closed}`);
-await terminate(db);
+// ── 4. archive old completed comps ───────────────────
+const { data: archivedRows, error: archErr } = await supa.from('competitions')
+  .update({ archived: true })
+  .eq('archived', false)
+  .lt('deadline', daysAgoIso(30))
+  .select('id');
+if (archErr) console.log(`archive skipped: ${archErr.message}`);
+const archived = archivedRows?.length || 0;
+
+// ── 5. queue error GC ────────────────────────────────
+const { data: gcRows } = await supa.from('sync_requests')
+  .delete()
+  .eq('status', 'error')
+  .lt('processed_at', new Date(Date.now() - 7 * 86400000).toISOString())
+  .select('id');
+const gcReqs = gcRows?.length || 0;
+
+console.log(`Full sync done — queue:${queued} (${queueErr} err) · added:${added} · updated:${updated} · unchanged:${unchanged} · closed:${closed} · archived:${archived} · reqGC:${gcReqs}`);
 process.exit(0);

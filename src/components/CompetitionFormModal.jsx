@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import Modal from './Modal';
-import { addCompetition, updateCompetition } from '../firebase/services';
+import { addCompetition, updateCompetition } from '../supabase/services';
 import { EVENT_TYPE_KEYS, eventType } from '../utils';
 
 const STATUS_OPTIONS = [

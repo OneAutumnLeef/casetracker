@@ -1,0 +1,36 @@
+import { supabase } from './config';
+
+// Supabase OAuth is a same-window redirect (PKCE) — no popups, no third-party
+// storage, so it works on GitHub Pages, Safari, and installed iOS PWAs alike
+// (the three places the old Firebase popup/redirect combo kept breaking).
+
+const mapUser = (u) => (u ? {
+  uid: u.id,
+  email: (u.email || '').toLowerCase(),
+  displayName: u.user_metadata?.full_name || u.user_metadata?.name || u.email || '',
+  isDemo: false,
+} : null);
+
+export function subscribeAuth(cb) {
+  const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    cb(mapUser(session?.user || null));
+  });
+  return () => subscription.unsubscribe();
+}
+
+export async function signInWithGoogle() {
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: window.location.origin + import.meta.env.BASE_URL },
+  });
+  if (error) throw error;
+  // On success the browser navigates away; nothing to do here.
+}
+
+// Errors from a failed OAuth redirect land back in the URL (?error_description=…).
+export function redirectError() {
+  const params = new URLSearchParams(window.location.search + '&' + window.location.hash.replace(/^#/, ''));
+  return params.get('error_description') || params.get('error') || '';
+}
+
+export const signOutUser = () => supabase.auth.signOut();

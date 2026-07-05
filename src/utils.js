@@ -133,6 +133,13 @@ export const domainCounts = (members) => {
   return map;
 };
 
+// ── Sections ─────────────────────────────────────────
+// Sections are free-form short labels ('A'…'H' at IIM-C scale). Derived from
+// data, never hardcoded, so any batch structure works.
+export const sectionLabel = (s) => (s ? `Sec ${s}` : '');
+export const sectionsIn = (members) =>
+  [...new Set(members.map((m) => m.section).filter(Boolean))].sort();
+
 // ── Member queries ───────────────────────────────────
 export const teamsForMemberInComp = (teams, memberId, compId) =>
   teams.filter((t) => t.competitionId === compId && t.memberIds?.includes(memberId));
@@ -141,8 +148,10 @@ export const totalTeamsForMember = (teams, memberId) =>
   teams.filter((t) => t.memberIds?.includes(memberId)).length;
 
 // ── Parse bulk member paste ──────────────────────────
-// Each line: "Name" | "Name, female" | "Name, female, non-engineering, finance"
-// Tokens after the name (any order): gender, background, domain.
+// Each line: "Name" | "Name, female" | "Name, f, non-eng, finance, sec A, priya@iimcal.ac.in"
+// Tokens after the name (any order): gender, background, domain, section
+// ("sec A" / "section 2"), email (auto-links the profile when that person
+// signs in with the same address).
 export const parseMemberLines = (text) => {
   return text.split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {
     const parts = line.split(/[,\t]/).map((p) => p.trim()).filter(Boolean);
@@ -150,16 +159,21 @@ export const parseMemberLines = (text) => {
     let gender = 'male';
     let background = 'engineering';
     let domain = 'General';
+    let section = '';
+    let email = '';
     parts.slice(1).forEach((token) => {
       const t = token.toLowerCase();
       const dom = domainFromToken(t);
-      if (['f', 'female', 'woman', 'w'].includes(t)) gender = 'female';
+      const sec = t.match(/^sec(?:tion)?[\s\-_]*([a-z0-9]{1,3})$/);
+      if (token.includes('@')) email = token.toLowerCase();
+      else if (sec) section = sec[1].toUpperCase();
+      else if (['f', 'female', 'woman', 'w'].includes(t)) gender = 'female';
       else if (['m', 'male', 'man'].includes(t)) gender = 'male';
       else if (t.startsWith('non') || t.startsWith('arts') || t.startsWith('commerce') || t === 'mgmt') background = 'non-engineering';
       else if (t.startsWith('eng') || t.startsWith('tech') || t.startsWith('btech') || t.startsWith('b.tech')) background = 'engineering';
       else if (dom) domain = dom;
     });
-    return { name, gender, background, domain, color: colorForName(name) };
+    return { name, gender, background, domain, section, email, color: colorForName(name) };
   }).filter((m) => m.name);
 };
 

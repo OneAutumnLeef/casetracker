@@ -537,3 +537,96 @@ select.form-input { appearance: none; cursor: pointer; }
   .tl-edit-row { flex-wrap: wrap; }
   .tl-edit-date, .tl-edit-type { flex: 1 1 100% !important; }
 }
+
+/* ══ v2: banners ═══════════════════════════════════════ */
+.banner-stack { position: fixed; top: 62px; left: 0; right: 0; z-index: 998; display: flex; flex-direction: column; }
+.app-banner { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 7px 14px; font-size: 0.82rem; font-weight: 600; }
+.app-banner.info { background: var(--amber); color: #1a1205; }
+.app-banner.warn { background: var(--amber); color: #1a1205; }
+.app-banner.error { background: var(--red); color: #2a0505; }
+.app-banner.demo { background: var(--bg-elev); color: var(--text-2); border-bottom: 1px solid var(--border); }
+.app-banner.claim { background: var(--accent); color: #0d0824; }
+.banner-btn { display: inline-flex; align-items: center; gap: 5px; padding: 4px 12px; border-radius: 999px; border: 1px solid rgba(0,0,0,0.25); background: rgba(0,0,0,0.14); color: inherit; font-size: 0.78rem; font-weight: 700; cursor: pointer; transition: var(--t); }
+.banner-btn:hover { background: rgba(0,0,0,0.24); }
+.banner-btn.strong { background: rgba(0,0,0,0.75); color: #fff; border-color: transparent; }
+.banner-btn.strong:hover { background: #000; }
+
+/* ══ v2: auth ══════════════════════════════════════════ */
+.auth-splash { min-height: 100vh; display: flex; align-items: center; justify-content: center; gap: 12px; color: var(--muted); font-size: 0.95rem; }
+.auth-screen { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
+.auth-card { width: 100%; max-width: 420px; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--r-xl); padding: 44px 36px; text-align: center; }
+.auth-card h1 { font-size: 1.9rem; letter-spacing: -0.04em; margin-bottom: 10px; }
+.auth-logo { display: flex; justify-content: center; margin-bottom: 18px; }
+.logo-icon.big { width: 54px; height: 54px; border-radius: 14px; }
+.auth-sub { font-size: 0.95rem; margin-bottom: 26px; }
+.auth-btn { width: 100%; padding: 13px 18px; font-size: 0.95rem; }
+.auth-error { margin-top: 14px; font-size: 0.85rem; color: var(--red); }
+.auth-note { margin-top: 18px; font-size: 0.8rem; color: var(--muted); }
+.auth-note.warn { color: var(--amber); }
+
+/* ══ v2: account menu ══════════════════════════════════ */
+.account-menu { position: relative; }
+.account-btn { background: transparent; border: 2px solid transparent; border-radius: 12px; padding: 2px; cursor: pointer; display: grid; place-items: center; transition: var(--t); }
+.account-btn:hover { border-color: var(--border-hover); }
+.account-btn.viewing { border-color: var(--accent); }
+.account-panel { position: absolute; right: 0; top: calc(100% + 10px); width: 270px; background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--r-md); padding: 8px; box-shadow: 0 18px 48px rgba(0,0,0,0.55); }
+.account-head { display: flex; flex-direction: column; padding: 10px 12px 12px; border-bottom: 1px solid var(--border); margin-bottom: 6px; }
+.account-name { color: var(--white); font-weight: 600; font-size: 0.92rem; }
+.account-email { color: var(--muted); font-size: 0.78rem; margin-top: 2px; word-break: break-all; }
+.account-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; background: transparent; border: none; border-radius: var(--r-sm); color: var(--text-2); font-size: 0.88rem; font-weight: 500; cursor: pointer; text-decoration: none; transition: var(--t); text-align: left; }
+.account-item:hover { color: var(--white); background: rgba(255,255,255,0.05); }
+.account-item.strong { color: var(--accent); }
+.account-item.danger:hover { color: var(--red); background: rgba(248,113,113,0.09); }
+.account-viewas { padding: 10px 12px; border-top: 1px solid var(--border); margin-top: 6px; }
+.account-label { display: flex; align-items: center; gap: 6px; font-size: 0.75rem; color: var(--muted); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.04em; }
+
+/* ══ v2: combobox ══════════════════════════════════════ */
+.combobox { position: relative; }
+.combobox-selected { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--r-sm); padding: 8px 12px; font-size: 0.88rem; color: var(--white); cursor: pointer; }
+.combobox-list { position: absolute; top: calc(100% + 6px); left: 0; right: 0; max-height: 240px; overflow-y: auto; background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--r-sm); z-index: 60; box-shadow: 0 14px 36px rgba(0,0,0,0.5); }
+.combobox-item { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 9px 12px; background: transparent; border: none; color: var(--text-2); font-size: 0.86rem; cursor: pointer; text-align: left; }
+.combobox-item:hover { color: var(--white); background: rgba(255,255,255,0.06); }
+.combobox-item em { font-style: normal; color: var(--muted); font-size: 0.75rem; }
+.combobox-empty { padding: 10px 12px; color: var(--muted); font-size: 0.84rem; }
+
+/* ══ v2: claim modal ═══════════════════════════════════ */
+.search-bar.slim { flex: none; padding: 0 12px; }
+.claim-list { max-height: 300px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.claim-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; background: transparent; border: 1px solid transparent; border-radius: var(--r-sm); color: var(--text); font-size: 0.9rem; cursor: pointer; text-align: left; transition: var(--t); }
+.claim-row:hover:not(:disabled) { background: rgba(255,255,255,0.05); border-color: var(--border); }
+.claim-row.taken { opacity: 0.45; cursor: not-allowed; }
+.claim-row.mine { border-color: rgba(52,211,153,0.4); }
+.claim-name { flex: 1; font-weight: 500; }
+.claim-tags { display: flex; gap: 5px; }
+.claim-state { display: inline-flex; align-items: center; gap: 4px; font-size: 0.75rem; color: var(--muted); }
+.claim-state.mine { color: var(--green); }
+.modal-actions.between { justify-content: space-between; }
+
+/* ══ v2: pool & chips ══════════════════════════════════ */
+.pool-sections { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 2px 10px; }
+.chip-star-btn { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: transparent; border: none; color: var(--muted); cursor: pointer; transition: var(--t); }
+.chip-star-btn:hover { color: var(--amber); background: rgba(251,191,36,0.12); }
+.chip-star-btn.on { color: var(--amber); }
+.chip-star-btn.on svg { fill: var(--amber); }
+.claimed-badge { color: var(--green); margin-left: 5px; vertical-align: -2px; }
+.mini-tag.claimed { color: var(--green); display: inline-flex; align-items: center; gap: 4px; }
+.show-more { display: flex; justify-content: center; margin-top: 24px; }
+.archive-bar { display: flex; align-items: center; gap: 14px; margin: -6px 0 20px; }
+.btn.slim { padding: 7px 13px; font-size: 0.82rem; }
+.warn-text { color: var(--amber); }
+.form-input.mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+
+/* ══ v2: admin page ════════════════════════════════════ */
+.admin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; align-items: start; }
+.admin-list { display: flex; flex-direction: column; gap: 2px; margin: 12px 0; }
+.admin-list.scroll { max-height: 260px; overflow-y: auto; margin-top: 10px; }
+.admin-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 10px; border-radius: var(--r-sm); font-size: 0.88rem; color: var(--text); }
+.admin-row:hover { background: rgba(255,255,255,0.04); }
+.admin-row em { font-style: normal; margin-left: 6px; }
+.admin-row-actions { display: flex; gap: 4px; }
+.admin-add { display: flex; gap: 8px; margin-top: 10px; }
+.admin-add .form-input { flex: 1; }
+
+/* ══ v3: merge tool ════════════════════════════════════ */
+.merge-tool { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
+.merge-tool .form-label { display: inline-flex; align-items: center; gap: 6px; }

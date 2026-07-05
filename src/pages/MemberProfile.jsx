@@ -1,8 +1,8 @@
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useAppData } from '../App';
-import { ArrowLeft, Trophy, Users, AlertTriangle, Star } from 'lucide-react';
+import { ArrowLeft, Trophy, Users, AlertTriangle, Star, BadgeCheck } from 'lucide-react';
 import Avatar from '../components/Avatar';
-import { deadlineInfo, formatDate, domainColor, domainAbbr } from '../utils';
+import { deadlineInfo, formatDate, domainColor, domainAbbr, sectionLabel } from '../utils';
 
 export default function MemberProfile() {
   const { id } = useParams();
@@ -28,10 +28,12 @@ export default function MemberProfile() {
         <div className="profile-info">
           <h2>{member.name}</h2>
           <div className="tags">
+            {member.section && <span className="mini-tag">{sectionLabel(member.section)}</span>}
             <span className={`mini-tag ${member.gender}`}>{member.gender === 'male' ? '♂ Male' : '♀ Female'}</span>
             <span className="mini-tag bg">{member.background === 'engineering' ? 'Engineering' : 'Non-Engineering'}</span>
             <span className="mini-tag domain" style={{ color: domainColor(member.domain), background: domainColor(member.domain) + '22' }}>{member.domain || 'General'}</span>
             <span className="mini-tag count">{memberTeams.length} team{memberTeams.length !== 1 ? 's' : ''}</span>
+            {member.uid && <span className="mini-tag claimed"><BadgeCheck size={12} /> Account linked</span>}
           </div>
         </div>
       </div>

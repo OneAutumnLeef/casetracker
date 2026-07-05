@@ -1,35 +1,52 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAppData } from '../App';
-import { addMember, addMembers, updateMember, deleteMember } from '../firebase/services';
-import { Plus, Search, Trash2, Edit3, User, Upload, Users } from 'lucide-react';
+import { addMember, addMembers, updateMember, deleteMember } from '../supabase/services';
+import { Plus, Search, Trash2, Edit3, User, Upload, Users, BadgeCheck } from 'lucide-react';
 import Modal from '../components/Modal';
 import Avatar from '../components/Avatar';
-import { AVATAR_COLORS, colorForName, parseMemberLines, composition, totalTeamsForMember, DOMAINS, domainColor, domainAbbr } from '../utils';
+import {
+  AVATAR_COLORS, colorForName, parseMemberLines, composition, totalTeamsForMember,
+  DOMAINS, domainColor, domainAbbr, sectionsIn, sectionLabel,
+} from '../utils';
+
+const PAGE_SIZE = 96; // keep phone DOM light with a 500-person batch
 
 export default function MembersPage() {
-  const { members, allTeams, loading } = useAppData();
+  const { members, allTeams, loading, isAdmin } = useAppData();
   const [showAdd, setShowAdd] = useState(false);
   const [showBulk, setShowBulk] = useState(false);
   const [editMember, setEditMember] = useState(null);
   const [search, setSearch] = useState('');
   const [gFilter, setGFilter] = useState('all');
   const [bFilter, setBFilter] = useState('all');
+  const [sFilter, setSFilter] = useState('all');
+  const [limit, setLimit] = useState(PAGE_SIZE);
   const navigate = useNavigate();
+
+  const sections = useMemo(() => sectionsIn(members), [members]);
+  const teamCounts = useMemo(() => {
+    const map = {};
+    allTeams.forEach((t) => (t.memberIds || []).forEach((mid) => { map[mid] = (map[mid] || 0) + 1; }));
+    return map;
+  }, [allTeams]);
 
   const filtered = members.filter((m) => {
     if (search && !m.name?.toLowerCase().includes(search.toLowerCase())) return false;
     if (gFilter !== 'all' && m.gender !== gFilter) return false;
     if (bFilter !== 'all' && m.background !== bFilter) return false;
+    if (sFilter !== 'all' && m.section !== sFilter) return false;
     return true;
   });
+  const shown = filtered.slice(0, limit);
   const c = composition(members);
+  const claimedCount = members.filter((m) => m.uid).length;
 
   return (
     <div className="animate-fade-up">
       <div className="page-header">
         <h1 className="hero-title">Community.</h1>
-        <p>Your batch. Each person is tagged by gender and engineering background to help build balanced teams.</p>
+        <p>Your batch. Each person is tagged by section, gender and background to help build balanced teams.</p>
       </div>
 
       {members.length > 0 && (
@@ -37,13 +54,14 @@ export default function MembersPage() {
           <div className="stat-cell"><div className="stat-value">{c.total}</div><div className="stat-label">People</div></div>
           <div className="stat-cell"><div className="stat-value">{c.male}/{c.female}</div><div className="stat-label">Male / Female</div></div>
           <div className="stat-cell"><div className="stat-value">{c.eng}/{c.nonEng}</div><div className="stat-label">Eng / Non-eng</div></div>
+          <div className="stat-cell"><div className="stat-value">{claimedCount}</div><div className="stat-label">Linked accounts</div></div>
         </div>
       )}
 
       <div className="toolbar">
         <div className="search-bar">
           <Search size={18} />
-          <input className="form-input" placeholder="Search members…" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <input className="form-input" placeholder="Search members…" value={search} onChange={(e) => { setSearch(e.target.value); setLimit(PAGE_SIZE); }} />
         </div>
         <div className="filters">
           {['all', 'male', 'female'].map((f) => (
@@ -55,6 +73,12 @@ export default function MembersPage() {
           {['all', 'engineering', 'non-engineering'].map((f) => (
             <button key={f} className={`filter-chip${bFilter === f ? ' active' : ''}`} onClick={() => setBFilter(f)}>
               {f === 'all' ? 'All' : f === 'engineering' ? 'Eng' : 'Non-eng'}
+            </button>
+          ))}
+          {sections.length > 0 && <span className="filter-sep" />}
+          {sections.map((s) => (
+            <button key={s} className={`filter-chip${sFilter === s ? ' active' : ''}`} onClick={() => { setSFilter(sFilter === s ? 'all' : s); setLimit(PAGE_SIZE); }}>
+              {sectionLabel(s)}
             </button>
           ))}
         </div>
@@ -75,26 +99,41 @@ export default function MembersPage() {
       ) : filtered.length === 0 ? (
         <div className="empty-card"><User size={44} /><h3>No members match</h3><p>Try a different search or filter.</p></div>
       ) : (
-        <div className="member-grid">
-          {filtered.map((m) => (
-            <div key={m.id} className="member-card" onClick={() => navigate(`/member/${m.id}`)}>
-              <Avatar member={m} size={52} />
-              <div className="member-info">
-                <div className="member-name">{m.name}</div>
-                <div className="member-tags">
-                  <span className={`mini-tag ${m.gender}`}>{m.gender === 'male' ? 'M' : 'F'}</span>
-                  <span className="mini-tag bg">{m.background === 'engineering' ? 'Eng' : 'Non-eng'}</span>
-                  <span className="mini-tag domain" style={{ color: domainColor(m.domain), background: domainColor(m.domain) + '22' }}>{domainAbbr(m.domain)}</span>
-                  <span className="mini-tag count">{totalTeamsForMember(allTeams, m.id)} teams</span>
+        <>
+          <div className="member-grid">
+            {shown.map((m) => (
+              <div key={m.id} className="member-card" onClick={() => navigate(`/member/${m.id}`)}>
+                <Avatar member={m} size={52} />
+                <div className="member-info">
+                  <div className="member-name">
+                    {m.name}
+                    {m.uid && <BadgeCheck size={14} className="claimed-badge" title="Account linked" />}
+                  </div>
+                  <div className="member-tags">
+                    {m.section && <span className="mini-tag">{sectionLabel(m.section)}</span>}
+                    <span className={`mini-tag ${m.gender}`}>{m.gender === 'male' ? 'M' : 'F'}</span>
+                    <span className="mini-tag bg">{m.background === 'engineering' ? 'Eng' : 'Non-eng'}</span>
+                    <span className="mini-tag domain" style={{ color: domainColor(m.domain), background: domainColor(m.domain) + '22' }}>{domainAbbr(m.domain)}</span>
+                    <span className="mini-tag count">{teamCounts[m.id] || 0} teams</span>
+                  </div>
+                </div>
+                <div className="member-actions" onClick={(e) => e.stopPropagation()}>
+                  <button className="icon-btn" onClick={() => setEditMember(m)}><Edit3 size={15} /></button>
+                  {isAdmin && (
+                    <button className="icon-btn danger" onClick={() => confirm(`Delete ${m.name}?`) && deleteMember(m.id)}><Trash2 size={15} /></button>
+                  )}
                 </div>
               </div>
-              <div className="member-actions" onClick={(e) => e.stopPropagation()}>
-                <button className="icon-btn" onClick={() => setEditMember(m)}><Edit3 size={15} /></button>
-                <button className="icon-btn danger" onClick={() => confirm(`Delete ${m.name}?`) && deleteMember(m.id)}><Trash2 size={15} /></button>
-              </div>
+            ))}
+          </div>
+          {filtered.length > limit && (
+            <div className="show-more">
+              <button className="btn btn-secondary" onClick={() => setLimit((l) => l + PAGE_SIZE * 2)}>
+                Show more ({filtered.length - limit} left)
+              </button>
             </div>
-          ))}
-        </div>
+          )}
+        </>
       )}
 
       {(showAdd || editMember) && <MemberModal member={editMember} onClose={() => { setShowAdd(false); setEditMember(null); }} />}
@@ -109,6 +148,7 @@ function MemberModal({ member, onClose }) {
     gender: member?.gender || 'male',
     background: member?.background || 'engineering',
     domain: member?.domain || 'General',
+    section: member?.section || '',
     color: member?.color || colorForName(member?.name || ''),
   });
   const [saving, setSaving] = useState(false);
@@ -117,8 +157,10 @@ function MemberModal({ member, onClose }) {
   const save = async () => {
     if (!form.name.trim()) return;
     setSaving(true);
+    const payload = { ...form, name: form.name.trim(), section: form.section.trim().toUpperCase() };
     try {
-      if (member) await updateMember(member.id, form); else await addMember(form);
+      // updateMember merges fields — never touches uid/email (claim binding).
+      if (member) await updateMember(member.id, payload); else await addMember(payload);
       onClose();
     } catch (e) { console.error(e); setSaving(false); }
   };
@@ -144,11 +186,17 @@ function MemberModal({ member, onClose }) {
             </select>
           </div>
         </div>
-        <div className="form-group">
-          <label className="form-label">Domain / track</label>
-          <select className="form-input" value={form.domain} onChange={(e) => set('domain', e.target.value)}>
-            {DOMAINS.map((d) => <option key={d} value={d}>{d}</option>)}
-          </select>
+        <div className="form-row">
+          <div className="form-group">
+            <label className="form-label">Section</label>
+            <input className="form-input" placeholder="A" maxLength={3} value={form.section} onChange={(e) => set('section', e.target.value)} />
+          </div>
+          <div className="form-group">
+            <label className="form-label">Domain / track</label>
+            <select className="form-input" value={form.domain} onChange={(e) => set('domain', e.target.value)}>
+              {DOMAINS.map((d) => <option key={d} value={d}>{d}</option>)}
+            </select>
+          </div>
         </div>
         <div className="form-group">
           <label className="form-label">Avatar colour</label>
@@ -172,6 +220,8 @@ function BulkModal({ existing, onClose }) {
   const [saving, setSaving] = useState(false);
   const parsed = parseMemberLines(text);
   const existingNames = new Set(existing.map((m) => m.name?.toLowerCase()));
+  // Only NEW names are added — re-importing an updated list never overwrites
+  // existing entries (or their claimed uid/email bindings).
   const fresh = parsed.filter((m) => !existingNames.has(m.name.toLowerCase()));
   const dupes = parsed.length - fresh.length;
 
@@ -186,13 +236,14 @@ function BulkModal({ existing, onClose }) {
     <Modal onClose={onClose} title="Bulk import members">
       <div className="form-grid">
         <p className="muted sm">
-          One person per line. Optionally add gender, background and domain after commas — order doesn't matter.<br />
-          <code>Priya, female, non-eng, finance</code> · <code>Arjun, m, eng, consulting</code> · <code>Karthik</code>
+          One person per line. After the name, optionally add (any order): gender, background, domain,
+          section (<code>sec A</code>) and email — an email pre-links their account, so sign-in claims their profile automatically.<br />
+          <code>Priya Sharma, female, non-eng, finance, sec B, priya@iimcal.ac.in</code> · <code>Arjun M, m, eng, sec A</code> · <code>Karthik</code>
         </p>
         <textarea
           className="form-input mono"
           style={{ minHeight: 180 }}
-          placeholder={'Priya, female, non-eng\nArjun, male, engineering\nKarthik\nMeena, f'}
+          placeholder={'Priya, female, non-eng, sec B\nArjun, male, engineering, sec A\nKarthik\nMeena, f, sec C'}
           value={text}
           onChange={(e) => setText(e.target.value)}
           autoFocus
@@ -205,7 +256,7 @@ function BulkModal({ existing, onClose }) {
             <div className="bulk-chips">
               {fresh.slice(0, 30).map((m, i) => (
                 <span key={i} className="bulk-chip">
-                  <span className={`dot ${m.gender}`} /> {m.name} <em>{m.background === 'engineering' ? 'E' : 'N'} · {domainAbbr(m.domain)}</em>
+                  <span className={`dot ${m.gender}`} /> {m.name} <em>{m.section ? `${m.section} · ` : ''}{m.background === 'engineering' ? 'E' : 'N'} · {domainAbbr(m.domain)}</em>
                 </span>
               ))}
               {fresh.length > 30 && <span className="bulk-chip">+{fresh.length - 30} more</span>}

@@ -1,58 +1,10 @@
-// Shared Unstop → Firestore logic for the no-deploy sync path.
-// Used by scripts/add-unstop.mjs (one link) and scripts/unstop-sync.mjs (bulk +
-// queue), which run locally and in GitHub Actions. Uses the Firebase WEB SDK
-// against the app's open Firestore rules — no service account, no Blaze.
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
-import { initializeApp } from 'firebase/app';
-import {
-  getFirestore, terminate, doc as fsDoc, setDoc, updateDoc, serverTimestamp,
-} from 'firebase/firestore';
-
-const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-
-// Firebase web config is public by design (Google: the web API key is not a
-// secret — access is governed by Firestore rules). These are the same values
-// the shipped client already exposes. Override via env / .env or GitHub
-// secrets for a private setup.
-const PUBLIC_CONFIG = {
-  apiKey: 'AIzaSyD7s3uRzR_AswYHGFv9s3buPNhWADJ3Yg0',
-  authDomain: 'casetracker-ec0ef.firebaseapp.com',
-  projectId: 'casetracker-ec0ef',
-  storageBucket: 'casetracker-ec0ef.firebasestorage.app',
-  messagingSenderId: '852743757193',
-  appId: '1:852743757193:web:5bd51f87faf1c3b355d558',
-};
-
-function dotenv() {
-  try {
-    const out = {};
-    for (const line of readFileSync(join(root, '.env'), 'utf8').split('\n')) {
-      const m = line.match(/^\s*([A-Z_]+)\s*=\s*(.+?)\s*$/);
-      if (m) out[m[1]] = m[2];
-    }
-    return out;
-  } catch { return {}; }
-}
-
-export function getDb() {
-  const file = dotenv();
-  const pick = (k, d) => process.env[k] || file[k] || d;
-  const app = initializeApp({
-    apiKey: pick('VITE_FIREBASE_API_KEY', PUBLIC_CONFIG.apiKey),
-    authDomain: pick('VITE_FIREBASE_AUTH_DOMAIN', PUBLIC_CONFIG.authDomain),
-    projectId: pick('VITE_FIREBASE_PROJECT_ID', PUBLIC_CONFIG.projectId),
-    storageBucket: pick('VITE_FIREBASE_STORAGE_BUCKET', PUBLIC_CONFIG.storageBucket),
-    messagingSenderId: pick('VITE_FIREBASE_MESSAGING_SENDER_ID', PUBLIC_CONFIG.messagingSenderId),
-    appId: pick('VITE_FIREBASE_APP_ID', PUBLIC_CONFIG.appId),
-  });
-  return getFirestore(app);
-}
-export { terminate };
+// Shared Unstop → Supabase logic for scripts/add-unstop.mjs (one link) and
+// scripts/unstop-sync.mjs (bulk + queue). Runs locally and in GitHub Actions
+// with the service-role key (see lib/supa.mjs).
+import { isoDate } from './supa.mjs';
 
 // ── Unstop HTTP ──────────────────────────────────────
-const UA = 'CaseTrackerSyncBot/1.0 (+https://github.com/)';
+const UA = 'CaseTrackerSyncBot/3.0 (+https://github.com/)';
 const SEARCH = 'https://unstop.com/api/public/opportunity/search-result';
 const DETAIL = 'https://unstop.com/api/public/competition';
 export const PAGE_SIZE = 15;
@@ -101,18 +53,18 @@ export function extractLookupKey(input) {
   return m[1];
 }
 
-// ── Normalize (canonical mapping to the app schema) ──
+// ── Normalize (canonical mapping → DB row) ───────────
 const CDN = 'https://d8it4huxumps7.cloudfront.net';
 const stripHtml = (h) => String(h || '')
   .replace(/<[^>]*>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&')
   .replace(/&#?\w+;/g, ' ').replace(/\s+/g, ' ').trim();
 const toIsoDate = (v) => {
-  if (!v) return '';
+  if (!v) return null;
   const d = new Date(v);
-  if (Number.isNaN(d.getTime())) return '';
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  if (Number.isNaN(d.getTime())) return null;
+  return isoDate(d);
 };
-export const isoToday = () => toIsoDate(new Date());
+export const isoToday = () => isoDate(new Date());
 const absImg = (p) => { if (!p) return ''; const s = String(p); return /^https?:\/\//i.test(s) ? s : `${CDN}/${s.replace(/^\/+/, '')}`; };
 
 // Infer theme tags from the title (Unstop's `filters` are eligibility, not themes).
@@ -127,91 +79,107 @@ const tagsFromTitle = (title) => {
   return tags.length ? tags.slice(0, 4) : ['Strategy'];
 };
 
-export function normalize(raw) {
+// Returns a competitions-table row (snake_case), id = unstop_<id>.
+export function normalizeToRow(raw) {
   const deadline = toIsoDate(raw.end_date || raw.regnRequirements?.end_regn_dt);
   const min = Number(raw.regnRequirements?.min_team_size) || 0;
   const max = Number(raw.regnRequirements?.max_team_size) || 0;
   const total = (raw.prizes || []).reduce((s, p) => s + (Number(p?.cash) || Number(p?.amount) || 0), 0);
   const fee = Number(raw.regnRequirements?.fees) || 0;
   return {
-    unstopId: String(raw.id),
+    id: `unstop_${raw.id}`,
+    unstop_id: String(raw.id),
     source: 'unstop',
-    registerCount: raw.registerCount ?? null,
-    viewsCount: raw.viewsCount ?? null,
+    register_count: raw.registerCount ?? null,
+    views_count: raw.viewsCount ?? null,
     name: raw.title || 'Untitled',
     organizer: raw.organisation?.name || '',
     description: stripHtml(raw.details).slice(0, 500),
-    problemStatement: '',
-    format: '',
-    imageUrl: absImg(raw.banner_mobile?.image_url || raw.thumb || raw.organisation?.logoUrl2 || raw.organisation?.logoUrl),
-    externalLink: raw.public_url ? `https://unstop.com/${String(raw.public_url).replace(/^\/+/, '')}` : '',
-    teamSizeMin: min,
-    teamSize: max,
-    teamSizeLabel: max ? (min && min !== max ? `${min}–${max}` : String(max)) : '',
+    image_url: absImg(raw.banner_mobile?.image_url || raw.thumb || raw.organisation?.logoUrl2 || raw.organisation?.logoUrl),
+    external_link: raw.public_url ? `https://unstop.com/${String(raw.public_url).replace(/^\/+/, '')}` : '',
+    team_size_min: min,
+    team_size: max,
+    team_size_label: max ? (min && min !== max ? `${min}–${max}` : String(max)) : '',
     rounds: Array.isArray(raw.rounds) ? raw.rounds.length : 0,
     deadline,
     prize: total > 0 ? `₹${total.toLocaleString('en-IN')}` : '',
-    regFee: fee > 0 ? `₹${fee.toLocaleString('en-IN')}` : 'Free',
+    reg_fee: fee > 0 ? `₹${fee.toLocaleString('en-IN')}` : 'Free',
     eligibility: Array.isArray(raw.filters) ? raw.filters.map((f) => f?.name).filter(Boolean).join(', ') : '',
     tags: tagsFromTitle(raw.title),
     status: deadline && deadline < isoToday() ? 'completed' : 'open',
-    isIndividual: max === 1,
+    is_individual: max === 1,
     unconfirmed: false,
+    archived: false,
     timeline: deadline
       ? [{ label: 'Registration / submission deadline', date: deadline, time: '', type: 'deadline' }]
       : [],
   };
 }
 
-// ── Dedupe + write helpers ───────────────────────────
-export const VOLATILE = ['deadline', 'status', 'prize', 'registerCount', 'viewsCount'];
+// ── Dedupe + diff-aware upsert ───────────────────────
+export const VOLATILE = ['deadline', 'status', 'prize', 'register_count', 'views_count'];
 const linkId = (link) => String(link || '').match(/unstop\.com\/[^\s?#]*-(\d+)(?:[/?#]|$)/i)?.[1] || null;
-export const isNotFound = (e) => e?.code === 'not-found' || /not-found|no document to update/i.test(String(e?.message || ''));
+const normName = (s) => String(s || '').trim().toLowerCase();
+
+// Targeted dedupe lookup for one normalized row (queue drain / add-by-link):
+// two small reads instead of the whole table. Name matching is
+// case-insensitive to match indexExisting (ilike, with its wildcards escaped).
+export async function fetchDedupeCandidates(supa, row) {
+  const escaped = row.name.replace(/[\\%_]/g, (m) => '\\' + m);
+  const [byId, byName] = await Promise.all([
+    supa.from('competitions').select('*').eq('unstop_id', row.unstop_id),
+    supa.from('competitions').select('*').ilike('name', escaped),
+  ]);
+  if (byId.error) throw new Error(byId.error.message);
+  if (byName.error) throw new Error(byName.error.message);
+  return [...byId.data, ...byName.data];
+}
 
 // Index of already-tracked comps (seeded / manual / synced) for dedupe.
-export function indexExisting(snapDocs) {
+export function indexExisting(rows) {
   const byId = new Map();
   const byName = new Map();
-  for (const d of snapDocs) {
-    const data = d.data();
-    const uid = data.unstopId ? String(data.unstopId) : linkId(data.externalLink);
-    if (uid && !byId.has(uid)) byId.set(uid, d);
-    const nm = (data.name || '').trim().toLowerCase();
-    if (nm && !byName.has(nm)) byName.set(nm, d);
+  for (const r of rows) {
+    const uid = r.unstop_id ? String(r.unstop_id) : linkId(r.external_link);
+    if (uid && !byId.has(uid)) byId.set(uid, r);
+    const nm = normName(r.name);
+    if (nm && !byName.has(nm)) byName.set(nm, r);
   }
   return { byId, byName };
 }
-const findExisting = (index, unstopId, name) =>
-  index.byId.get(String(unstopId)) || index.byName.get(String(name || '').trim().toLowerCase()) || null;
+export const findExisting = (index, unstopId, name) =>
+  index.byId.get(String(unstopId)) || index.byName.get(normName(name)) || null;
 
-function createDocData(ndoc) {
-  return { ...ndoc, interestedIds: [], createdAt: serverTimestamp(), lastSyncedAt: serverTimestamp() };
-}
-function updatePatchData(ndoc) {
-  const patch = { unstopId: ndoc.unstopId, source: 'unstop', lastSyncedAt: serverTimestamp() };
-  for (const f of VOLATILE) if (ndoc[f] !== '' && ndoc[f] != null) patch[f] = ndoc[f];
-  return patch;
-}
-
-// Upsert one normalized comp. Existing docs are update()'d (NOT merge-set), so
-// a doc deleted since the snapshot fails not-found and is re-created cleanly
-// with createdAt — never resurrected as a partial, orderBy-invisible zombie.
-// Mutates `index` so repeats within one run dedupe correctly.
-export async function upsert(db, index, ndoc) {
-  const existing = findExisting(index, ndoc.unstopId, ndoc.name);
-  if (existing) {
-    try {
-      await updateDoc(existing.ref, updatePatchData(ndoc));
-      return { action: 'updated', id: existing.id, name: existing.data().name || ndoc.name };
-    } catch (e) {
-      if (!isNotFound(e)) throw e; // deleted mid-run → fall through to create
-    }
+// Diff-aware volatile patch: null when nothing changed — keeps the bot from
+// broadcasting no-op realtime events to every connected client.
+function updatePatch(row, existing) {
+  const patch = {};
+  for (const f of VOLATILE) {
+    if (row[f] === '' || row[f] == null) continue;
+    if (existing[f] !== row[f]) patch[f] = row[f];
   }
-  const id = `unstop_${ndoc.unstopId}`;
-  const ref = fsDoc(db, 'competitions', id);
-  await setDoc(ref, createDocData(ndoc), { merge: true });
-  const stub = { id, ref, data: () => ndoc };
-  index.byId.set(ndoc.unstopId, stub);
-  index.byName.set(ndoc.name.trim().toLowerCase(), stub);
-  return { action: 'added', id, name: ndoc.name };
+  if (!existing.unstop_id) patch.unstop_id = row.unstop_id;
+  if (existing.source !== 'unstop') patch.source = 'unstop';
+  // Reopened comp that was archived away: pull it back into the live set.
+  if (existing.archived === true && row.deadline && row.deadline >= isoToday()) patch.archived = false;
+  return Object.keys(patch).length ? patch : null;
+}
+
+// Upsert one normalized row. Mutates `index` so repeats within one run dedupe.
+// Returns { action: 'added'|'updated'|'unchanged', id, name }.
+export async function upsertComp(supa, index, row) {
+  const existing = findExisting(index, row.unstop_id, row.name);
+  if (existing) {
+    const patch = updatePatch(row, existing);
+    if (!patch) return { action: 'unchanged', id: existing.id, name: existing.name || row.name };
+    const { error } = await supa.from('competitions').update(patch).eq('id', existing.id);
+    if (error) throw new Error(error.message);
+    Object.assign(existing, patch);
+    return { action: 'updated', id: existing.id, name: existing.name || row.name };
+  }
+  const { error } = await supa.from('competitions').upsert(row, { onConflict: 'id', ignoreDuplicates: false });
+  if (error) throw new Error(error.message);
+  index.byId.set(row.unstop_id, row);
+  index.byName.set(normName(row.name), row);
+  return { action: 'added', id: row.id, name: row.name };
 }

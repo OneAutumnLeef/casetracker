@@ -1,13 +1,12 @@
 #!/usr/bin/env node
-// Add (or refresh) ONE Unstop competition from a pasted link — the instant,
-// no-deploy version of the app's "Add by link". Writes to the shared Firestore
-// using the app's open rules.
+// Add (or refresh) ONE Unstop competition from a pasted link — the instant
+// version of the app's "Add by link". Needs SUPABASE_SERVICE_ROLE_KEY.
 //
 //   node scripts/add-unstop.mjs https://unstop.com/competitions/...-1708973
 //   node scripts/add-unstop.mjs 1708973
-import { collection, getDocs } from 'firebase/firestore';
+import { openSupa } from './lib/supa.mjs';
 import {
-  getDb, terminate, extractLookupKey, fetchDetail, normalize, indexExisting, upsert, InvalidUnstopLinkError,
+  extractLookupKey, fetchDetail, normalizeToRow, indexExisting, upsertComp, fetchDedupeCandidates, InvalidUnstopLinkError,
 } from './lib/unstop.mjs';
 
 const input = process.argv[2];
@@ -16,16 +15,16 @@ if (!input) { console.error('Usage: node scripts/add-unstop.mjs <unstop url or i
 try {
   const key = extractLookupKey(input);
   console.log(`Fetching Unstop opportunity ${key}…`);
-  const ndoc = normalize(await fetchDetail(key));
-  console.log(`→ ${ndoc.name} · ${ndoc.organizer} · deadline ${ndoc.deadline || 'TBA'} · team ${ndoc.teamSizeLabel || '?'} · ${ndoc.prize || 'prize TBA'}`);
+  const row = normalizeToRow(await fetchDetail(key));
+  console.log(`→ ${row.name} · ${row.organizer} · deadline ${row.deadline || 'TBA'} · team ${row.team_size_label || '?'} · ${row.prize || 'prize TBA'}`);
 
-  const db = getDb();
-  const snap = await getDocs(collection(db, 'competitions'));
-  const r = await upsert(db, indexExisting(snap.docs), ndoc);
+  const supa = openSupa();
+  const r = await upsertComp(supa, indexExisting(await fetchDedupeCandidates(supa, row)), row);
   console.log(r.action === 'added'
     ? `✓ Added as ${r.id} — it's live for everyone now.`
-    : `✓ Already tracked (${r.id}) — refreshed deadline/status/prize.`);
-  await terminate(db);
+    : r.action === 'updated'
+      ? `✓ Already tracked (${r.id}) — refreshed deadline/status/prize.`
+      : `✓ Already tracked (${r.id}) — nothing changed.`);
   process.exit(0);
 } catch (e) {
   console.error(`✗ ${e instanceof InvalidUnstopLinkError ? e.message : (e?.message || e)}`);

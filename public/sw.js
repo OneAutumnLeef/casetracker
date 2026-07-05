@@ -1,7 +1,7 @@
 /* CaseTracker service worker — makes the app installable & offline-friendly.
-   App shell is cached; Firebase/Firestore and Google APIs always hit the
-   network so live data is never stale. Bump CACHE to invalidate old caches. */
-const CACHE = 'casetracker-v2';
+   App shell is cached; Supabase and Google APIs always hit the network so
+   live data is never stale. Bump CACHE to invalidate old caches. */
+const CACHE = 'casetracker-v4';
 const SHELL = [self.registration.scope, self.registration.scope + 'index.html'];
 
 self.addEventListener('install', (e) => {
@@ -23,7 +23,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
 
   // Never intercept live-data / third-party hosts — let the network handle them.
-  if (/googleapis|firebaseio|firebase|gstatic|firebaseinstallations/.test(url.hostname)) return;
+  if (/supabase\.co|supabase\.in|googleapis|gstatic|accounts\.google/.test(url.hostname)) return;
 
   // Navigations: network-first, fall back to cached app shell (offline = app still opens).
   if (req.mode === 'navigate') {
