@@ -362,12 +362,15 @@ alter table public.app_config    enable row level security;
 alter table public.sync_requests enable row level security;
 
 -- Reads: any signed-in, non-banned account (community-trust inside the batch).
-create policy members_select      on public.members       for select to authenticated using (not public.is_banned());
-create policy competitions_select on public.competitions  for select to authenticated using (not public.is_banned());
-create policy teams_select        on public.teams         for select to authenticated using (not public.is_banned());
-create policy team_members_select on public.team_members  for select to authenticated using (not public.is_banned());
-create policy interests_select    on public.interests     for select to authenticated using (not public.is_banned());
-create policy app_config_select   on public.app_config    for select to authenticated using (not public.is_banned());
+-- Reads require the institute domain too (email_ok bypasses for admins and
+-- while the project is un-bootstrapped), so outsiders see nothing at all —
+-- not just a write wall.
+create policy members_select      on public.members       for select to authenticated using (not public.is_banned() and public.email_ok());
+create policy competitions_select on public.competitions  for select to authenticated using (not public.is_banned() and public.email_ok());
+create policy teams_select        on public.teams         for select to authenticated using (not public.is_banned() and public.email_ok());
+create policy team_members_select on public.team_members  for select to authenticated using (not public.is_banned() and public.email_ok());
+create policy interests_select    on public.interests     for select to authenticated using (not public.is_banned() and public.email_ok());
+create policy app_config_select   on public.app_config    for select to authenticated using (not public.is_banned() and public.email_ok());
 
 -- Writes: signed-in + not banned + email pattern (admins bypass the pattern).
 create policy members_insert      on public.members       for insert to authenticated with check (public.can_write());

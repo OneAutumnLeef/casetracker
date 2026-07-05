@@ -4,7 +4,7 @@ import {
   subscribeRoster, subscribeCompetitions, subscribeConfig, subscribeStatus, clearProblem,
   reconcileSeedCompetitions, allTeamsOf, claimProfile, isDemoMode, demoUser, isAdminUser, APP_VERSION,
 } from './supabase/services';
-import { subscribeAuth } from './supabase/auth';
+import { subscribeAuth, emailAllowed, signOutUser, ALLOWED_EMAIL_DOMAIN } from './supabase/auth';
 import { Menu, X, WifiOff, ShieldAlert, HardDrive, RefreshCw } from 'lucide-react';
 import Dashboard from './pages/Dashboard';
 import MembersPage from './pages/MembersPage';
@@ -139,6 +139,31 @@ export default function App() {
   }
   if (user === null) {
     return <AuthScreen />;
+  }
+
+  // Institute gate: only @email.iimcal.ac.in accounts (or admins — the escape
+  // hatch) may use the app. RLS enforces the same rule on the data; this is the
+  // clean UX layer so an outsider sees a clear message, not an empty shell.
+  // Admin status needs the config row, so while it's still resolving (and no
+  // read has been rejected yet) we wait rather than flash the restricted screen.
+  if (!user.isDemo && !emailAllowed(user.email) && !isAdmin) {
+    if (config === undefined && status.problem === null) {
+      return <div className="auth-splash"><span className="logo-icon" aria-hidden="true" /> Loading…</div>;
+    }
+    return (
+      <div className="auth-screen">
+        <div className="auth-card">
+          <h1>Access restricted</h1>
+          <p className="auth-sub">
+            CaseTracker is limited to <strong>@{ALLOWED_EMAIL_DOMAIN}</strong> accounts.
+            You’re signed in as <strong>{user.email}</strong>, which isn’t one of them.
+          </p>
+          <button className="btn btn-primary auth-btn" onClick={() => signOutUser()}>
+            Sign out
+          </button>
+        </div>
+      </div>
+    );
   }
 
   // Kill switch for stale tabs / installed PWAs after schema-changing deploys.
