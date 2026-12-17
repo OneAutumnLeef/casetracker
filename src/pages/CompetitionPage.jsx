@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, lazy, Suspense } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
   DndContext, DragOverlay, useDraggable, useDroppable,
@@ -8,16 +8,25 @@ import { useAppData } from '../App';
 import {
   getCompetition, refreshCompetition, subscribeCompetition, teamsArray, addTeam, updateTeam, deleteTeam, moveMemberToTeam,
   joinTeam, leaveTeam, mustAsk, requestToJoin, cancelRequest, answerRequest, applyTeamAssignments, newTeamId, deleteCompetition, setInterest, errorText,
+  ADDING_NEEDS_A_YES, loadTeamsIfMissing,
 } from '../supabase/services';
 import {
   ArrowLeft, Plus, Trash2, ExternalLink, Users, Calendar, Award, Edit3, AlertCircle,
   Lock, Unlock, Shuffle, Wand2, Copy, Download, GripVertical, Check, Crown, ChevronDown, Star, Heart,
-  LogIn, LogOut, Search, UserSearch, UserPlus, Trophy, CloudOff, Send, X, DoorOpen,
+  LogIn, LogOut, Search, UserSearch, UserPlus, Trophy, CloudOff, Send, X, DoorOpen, ArrowRight, Mail,
 } from 'lucide-react';
 import Avatar from '../components/Avatar';
+import Modal from '../components/Modal';
+import InviteModal from '../components/InviteModal';
+import { StageSelect, RegisteredToggle, RoundStepper, NotesBox, stageLabel } from '../components/TeamBits';
+import { FINAL_STAGES } from '../nextUp';
+import { personFit, teamFit, rankBy } from '../teammates';
 import CompositionBar from '../components/CompositionBar';
 import Timeline from '../components/Timeline';
 import CompetitionFormModal from '../components/CompetitionFormModal';
+// The season pieces load when shown (they carry the season map).
+const PastSeasons = lazy(() => import('../components/SeasonSlots').then((m) => ({ default: m.PastSeasons })));
+const FinishedNote = lazy(() => import('../components/SeasonSlots').then((m) => ({ default: m.FinishedNote })));
 import BatchPicker from '../components/BatchPicker';
 import {
   composition, deadlineInfo, formatDate, domainColor, domainAbbr, domainCounts, sectionsIn, sectionLabel, inBatch, safeUrl,
@@ -72,7 +81,12 @@ export default function CompetitionPage() {
   const [poolSection, setPoolSection] = useState('all');
   const [poolInterestedOnly, setPoolInterestedOnly] = useState(false);
   const [poolBatch, setPoolBatch] = useState(''); // '' = current batch
+  const [inviting, setInviting] = useState(null); // { person } or {} to pick someone
+  // A team just finished. FEATURES.md section 2: the playbook form (NoteForm,
+  // built separately) opens here with the competition, year and result.
+  const [noteFor, setNoteFor] = useState(null); // { team, stage }
   const flashTimer = useRef(null);
+  const upgraded = !!config?.upgraded;
 
   // Live copy from the collection listener; for comps outside the live set
   // (archive deep links) a single-doc listener keeps edits reflecting in the
@@ -80,6 +94,9 @@ export default function CompetitionPage() {
   const inLiveList = competitions.some((c) => c.id === id);
   const competition = competitions.find((c) => c.id === id) || (comp?.id === id ? comp : null);
   const teams = useMemo(() => (competition ? teamsArray(competition) : []), [competition]);
+
+  // Just back from the archive: its teams load now, not in a few seconds.
+  useEffect(() => { if (inLiveList) loadTeamsIfMissing(id); }, [id, inLiveList]);
 
   // Wait for the live list first, or every shared link would load twice.
   useEffect(() => {
@@ -115,6 +132,8 @@ export default function CompetitionPage() {
   const unassigned = useMemo(() => poolMembers.filter((m) => !assignedIds.has(m.id)), [poolMembers, assignedIds]);
   const interestedFreeCount = useMemo(() => unassigned.filter((m) => interestedIds.has(m.id)).length, [unassigned, interestedIds]);
   const sections = useMemo(() => sectionsIn(poolMembers), [poolMembers]);
+  // A section that is not in this batch would hide everyone with no way back.
+  useEffect(() => { if (poolSection !== 'all' && !sections.includes(poolSection)) setPoolSection('all'); }, [sections, poolSection]);
   const filteredPool = useMemo(() => unassigned
     .filter((m) => m.name?.toLowerCase().includes(poolSearch.toLowerCase()))
     .filter((m) => poolSection === 'all' || m.section === poolSection)
@@ -136,9 +155,14 @@ export default function CompetitionPage() {
   // Who can move people: admins anyone, everyone else only in and out of their
   // own team. The database has the last word.
   const canBuild = (t) => isAdmin || ownsTeam(t);
-  const canFill = teams.some((t) => canBuild(t) && hasSpace(t));
+  // Whether students may put someone in their team without asking them first.
+  // The switch is ADDING_NEEDS_A_YES in services.js.
+  const canAddDirectly = isAdmin || !ADDING_NEEDS_A_YES;
+  const canFill = canAddDirectly && teams.some((t) => canBuild(t) && hasSpace(t));
   const canEmpty = teams.some((t) => canBuild(t) && !t.locked);
-  const fillTeam = !viewingOther && myTeam && hasSpace(myTeam) ? myTeam : null; // gets the + buttons
+  const spaceInMine = !viewingOther && myTeam && hasSpace(myTeam) ? myTeam : null;
+  const fillTeam = canAddDirectly ? spaceInMine : null; // gets the + buttons
+  const inviteTeam = upgraded && spaceInMine && me ? spaceInMine : null; // gets the Invite buttons
   const openCount = teams.filter(hasSpace).length;
   const showTeamTools = teams.length >= TEAM_TOOLS_FROM;
   const teamQuery = showTeamTools ? teamSearch.trim().toLowerCase() : '';
@@ -159,7 +183,7 @@ export default function CompetitionPage() {
   if (!competition) {
     return (
       <div className="animate-fade-up">
-        <Link to="/" className="back-link"><ArrowLeft size={16} /> Back to overview</Link>
+        <Link to="/competitions" className="back-link"><ArrowLeft size={16} /> All competitions</Link>
         {compError ? (
           <div className="empty-card">
             <CloudOff size={44} /><h3>Could not load this competition</h3><p>{compError}</p>
@@ -167,7 +191,7 @@ export default function CompetitionPage() {
           </div>
         ) : !loading && comp === null ? (
           <div className="empty-card">
-            <Trophy size={44} /><h3>This competition isn’t here any more</h3><p>It may have been deleted. The overview has the current list.</p>
+            <Trophy size={44} /><h3>This competition isn’t here any more</h3><p>It may have been deleted. All competitions has the current list.</p>
           </div>
         ) : <p className="muted">Loading…</p>}
       </div>
@@ -385,19 +409,37 @@ export default function CompetitionPage() {
     if (!confirm('Delete this competition and all its teams?')) return;
     try {
       await deleteCompetition(id, { seedKey: competition.seedKey, canTombstone: isAdmin });
-      navigate('/');
+      navigate('/competitions');
     } catch (e) { showError(e, 'Not deleted. Please try again.'); }
   };
 
   const teamRequests = (t) => requests.filter((r) => r.teamId === t.id && r.direction === 'request');
   const askedCount = teams.filter(myRequestTo).length;
 
+  // ── Finding teammates (new database) ───────────────
+  // People who marked this competition and have no team, and teams with a
+  // seat, best fit first, each with the reason.
+  const finding = upgraded && !competition.isIndividual;
+  const myThemes = viewMember?.themes || [];
+  const lookingPeople = finding
+    ? rankBy(members.filter((m) => interestedIds.has(m.id) && !assignedIds.has(m.id) && m.id !== viewMember?.id),
+      (m) => personFit(m, { needs: myTeam?.lookingFor || [], myThemes }))
+    : [];
+  const seatTeams = finding
+    ? rankBy(teams.filter((t) => t.id !== myTeam?.id && hasSpace(t) && sizeOf(t) > 0 && t.openToRequests !== false), (t) => teamFit(t, {
+      mySkills: viewMember?.skills || [], myThemes,
+      teamThemes: [...new Set((t.memberIds || []).flatMap((mid) => memberById[mid]?.themes || []))],
+    }))
+    : [];
+  const invite = (person) => setInviting({ person });
+  const spaceFor = (t) => (upgraded && (isAdmin || (!viewingOther && t.id === myTeam?.id)) ? `/team/${t.id}` : null);
+
   const dl = deadlineInfo(competition.deadline);
   const fullTeams = teams.filter((t) => maxSize > 0 && (t.memberIds?.length || 0) >= maxSize).length;
 
   return (
     <div className="animate-fade-up">
-      <Link to="/" className="back-link"><ArrowLeft size={16} /> Back to overview</Link>
+      <Link to="/competitions" className="back-link"><ArrowLeft size={16} /> All competitions</Link>
 
       <div className="detail-hero">
         {competition.imageUrl
@@ -429,6 +471,8 @@ export default function CompetitionPage() {
               <Timeline comp={competition} />
             </section>
           )}
+
+          {upgraded && <Suspense fallback={null}><PastSeasons competition={competition} /></Suspense>}
 
           <div className="interest-bar">
             <span className="interest-info">
@@ -466,6 +510,13 @@ export default function CompetitionPage() {
                   : 'You don’t have a team here yet. Join one below, or make a new one.'}
           </p>
 
+          {finding && (lookingPeople.length > 0 || seatTeams.length > 0) && (
+            <Finder
+              people={lookingPeople} teams={seatTeams} peopleFirst={!!myTeam} maxSize={maxSize}
+              onInvite={inviteTeam ? invite : null} inviteTeam={inviteTeam} joinFor={joinFor} anyBusy={!!busyTeam}
+            />
+          )}
+
           {(interestedFreeCount > 0 || fullTeams > 0) && (
             <div className="builder-hints">
               {interestedFreeCount > 0 && <span className="hint"><AlertCircle size={13} /> {interestedFreeCount} interested {interestedFreeCount !== 1 ? 'people' : 'person'} without a team</span>}
@@ -490,6 +541,8 @@ export default function CompetitionPage() {
                 canDrop={canEmpty}
                 fillTeam={fillTeam}
                 onAdd={addToMyTeam}
+                inviteTeam={inviteTeam}
+                onInvite={invite}
                 batch={poolBatch}
                 setBatch={setPoolBatch}
                 count={unassigned.length}
@@ -522,6 +575,8 @@ export default function CompetitionPage() {
                       key={t.id} team={t} comp={competition} getMember={getMember}
                       mine={t.id === myTeam?.id} canDrop={canEmpty} canEdit={canBuild(t)}
                       onAddPeople={t.id === fillTeam?.id ? addPeople : null}
+                      onInvite={t.id === inviteTeam?.id ? () => setInviting({}) : null} spaceLink={spaceFor(t)}
+                      onFinal={(team, stage) => setNoteFor({ team, stage })}
                       requests={!viewingOther && t.id === myTeam?.id ? teamRequests(t) : []} onAnswer={answer}
                       join={joinFor(t)} busy={busyTeam === t.id} anyBusy={!!busyTeam}
                       onRemove={removeFromTeam} onCopy={() => copy(rosterText(t))} showError={showError}
@@ -579,6 +634,14 @@ export default function CompetitionPage() {
 
       {flash && <div className="toast">{flash}</div>}
 
+      {inviting && inviteTeam && (
+        <InviteModal
+          comp={competition} team={inviteTeam} person={inviting.person || null}
+          people={members.filter((m) => !assignedIds.has(m.id) && m.id !== me?.id)}
+          onClose={() => setInviting(null)} onDone={(msg) => showToast(msg, 4000)}
+        />
+      )}
+      {noteFor && <Suspense fallback={null}><FinishedNote comp={competition} stage={noteFor.stage} onClose={() => setNoteFor(null)} /></Suspense>}
       {askTeam && (
         <AskModal team={askTeam} myTeam={myTeam} onClose={() => setAskTeam(null)} send={(message) => ask(askTeam, message)} />
       )}
@@ -605,15 +668,15 @@ function AskModal({ team, myTeam, onClose, send }) {
     catch (e) { setError(errorText(e, 'Your request was not sent. Please try again.')); setSaving(false); }
   };
   return (
-    <Modalish onClose={onClose} title={`Ask to join ${team.name}`}>
+    <Modal onClose={onClose} title={`Ask to join ${team.name}`}>
       <div className="form-grid">
         <p className="muted sm">
           The team sees your name and this note, and says yes or no.
           {myTeam && <> If they say yes, you leave <strong>{myTeam.name}</strong>.</>}
         </p>
         <div className="form-group">
-          <label className="form-label">A note to the team (optional)</label>
-          <textarea className="form-input" placeholder="What you are good at, or who you know there" maxLength={200} value={message} autoFocus onChange={(e) => setMessage(e.target.value)} />
+          <label className="form-label" htmlFor="ask-note">A note to the team (optional)</label>
+          <textarea id="ask-note" className="form-input" placeholder="What you are good at, or who you know there" maxLength={200} value={message} autoFocus onChange={(e) => setMessage(e.target.value)} />
         </div>
         {error && <p className="form-error" role="alert">{error}</p>}
       </div>
@@ -621,7 +684,7 @@ function AskModal({ team, myTeam, onClose, send }) {
         <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
         <button className="btn btn-primary" onClick={submit} disabled={saving}>{saving ? 'Sending…' : 'Send request'}</button>
       </div>
-    </Modalish>
+    </Modal>
   );
 }
 
@@ -630,6 +693,7 @@ function AskModal({ team, myTeam, onClose, send }) {
 // so they get a choice.
 function NewTeamModal({ compId, me, myTeam, isAdmin, canOpen, defaultName, onClose, showToast }) {
   const [name, setName] = useState('');
+  const [teamId] = useState(newTeamId); // the same on every try
   const [openJoin, setOpenJoin] = useState(false);
   const [joinIt, setJoinIt] = useState(!isAdmin);
   const [saving, setSaving] = useState(false);
@@ -644,7 +708,7 @@ function NewTeamModal({ compId, me, myTeam, isAdmin, canOpen, defaultName, onClo
     setError('');
     let team = null;
     try {
-      team = await addTeam(compId, { name: name.trim() || defaultName, openJoin: openJoin || undefined });
+      team = await addTeam(compId, { name: name.trim() || defaultName, openJoin: openJoin || undefined }, teamId);
       if (includeMe) await joinTeam(compId, team.id, me.id);
       showToast(includeMe ? `${team.name} is ready, and you are in it.` : `${team.name} is ready.`);
       onClose();
@@ -657,11 +721,11 @@ function NewTeamModal({ compId, me, myTeam, isAdmin, canOpen, defaultName, onClo
   };
 
   return (
-    <Modalish onClose={onClose} title="New team">
+    <Modal onClose={onClose} title="New team">
       <div className="form-grid">
         <div className="form-group">
-          <label className="form-label">Team name</label>
-          <input className="form-input" placeholder={defaultName} value={name} autoFocus
+          <label className="form-label" htmlFor="new-team-name">Team name</label>
+          <input id="new-team-name" className="form-input" placeholder={defaultName} value={name} autoFocus
             onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} />
         </div>
         {isAdmin && me && !stuck && (
@@ -688,7 +752,7 @@ function NewTeamModal({ compId, me, myTeam, isAdmin, canOpen, defaultName, onClo
         <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
         <button className="btn btn-primary" onClick={create} disabled={saving || blocked}>{saving ? 'Creating…' : 'Create'}</button>
       </div>
-    </Modalish>
+    </Modal>
   );
 }
 
@@ -696,7 +760,7 @@ function NewTeamModal({ compId, me, myTeam, isAdmin, canOpen, defaultName, onClo
 // Admins, and people whose team has space, add from it. For everyone else it is
 // a folded list to look at.
 function PoolZone({
-  canDrag, canDrop, fillTeam, onAdd, batch, setBatch, count, interestedCount, search, setSearch, members, interestedIds,
+  canDrag, canDrop, fillTeam, onAdd, inviteTeam, onInvite, batch, setBatch, count, interestedCount, search, setSearch, members, interestedIds,
   interestedOnly, setInterestedOnly, sections, section, setSection, onToggleInterest,
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: 'pool', disabled: !canDrop });
@@ -717,13 +781,17 @@ function PoolZone({
           People without a team <span className="count-badge">{count}</span>
           {!canDrag && <button className="icon-btn pool-close" onClick={() => setOpen(false)} title="Close"><ChevronDown size={16} /></button>}
         </h3>
-        <p className="muted sm">{fillTeam ? `Tap + to add someone to ${fillTeam.name}, or drag them. ` : canDrag ? 'Drag people into a team. ' : ''}Tap the <Star size={11} className="inline-star" /> to mark someone interested.</p>
+        <p className="muted sm">
+          {inviteTeam ? `Invite someone to ${inviteTeam.name}, and they say yes or no.${fillTeam ? ' Or tap + to add them straight away. ' : ' '}`
+            : fillTeam ? `Tap + to add someone to ${fillTeam.name}, or drag them. ` : canDrag ? 'Drag people into a team. ' : ''}
+          Tap the <Star size={11} className="inline-star" /> to mark someone interested.
+        </p>
       </div>
       <BatchPicker value={batch} onChange={setBatch} />
       <div className="pool-controls">
         <input className="form-input pool-search" placeholder="Search…" value={search} onChange={(e) => setSearch(e.target.value)} />
-        {interestedCount > 0 && (
-          <button className={`filter-chip subtle${interestedOnly ? ' active' : ''}`} onClick={() => setInterestedOnly(!interestedOnly)} title="Show only interested people">
+        {(interestedCount > 0 || interestedOnly) && (
+          <button className={`filter-chip subtle${interestedOnly ? ' active' : ''}`} onClick={() => setInterestedOnly(!interestedOnly)} title="Show only interested people" aria-pressed={interestedOnly}>
             <Star size={12} /> {interestedCount}
           </button>
         )}
@@ -745,7 +813,7 @@ function PoolZone({
           <>
             {shown.map((m) => (
               <DraggableMember key={m.id} member={m} canDrag={canDrag} interested={interestedIds.has(m.id)} onToggleInterest={onToggleInterest}
-                addTo={fillTeam?.name} onAdd={fillTeam ? () => onAdd(m) : null} />
+                addTo={fillTeam?.name} onAdd={fillTeam ? () => onAdd(m) : null} onInvite={inviteTeam ? () => onInvite(m) : null} />
             ))}
             {hidden > 0 && <div className="pool-empty">+{hidden} more. Search to find someone.</div>}
           </>
@@ -756,13 +824,13 @@ function PoolZone({
 }
 
 // ── Draggable member chip ────────────────────────────
-function DraggableMember({ member, canDrag, isLead, onRemove, locked, interested, onToggleInterest, addTo, onAdd }) {
+function DraggableMember({ member, canDrag, isLead, onRemove, locked, interested, onToggleInterest, addTo, onAdd, onInvite }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `member:${member.id}`, data: { memberId: member.id }, disabled: locked || !canDrag,
   });
   return (
     <div ref={setNodeRef} className={`member-chip${isDragging ? ' dragging' : ''}${locked ? ' locked' : ''}${interested ? ' interested' : ''}`}>
-      {canDrag && <span className="drag-handle" {...listeners} {...attributes}><GripVertical size={14} /></span>}
+      {canDrag && <span className="drag-handle" {...listeners} {...attributes} aria-label={`Move ${member.name}`}><GripVertical size={14} /></span>}
       <Avatar member={member} size={26} />
       <span className="chip-body">
         <Link to={`/member/${member.id}`} className="chip-name" onClick={(e) => e.stopPropagation()}>{member.name}</Link>
@@ -775,13 +843,14 @@ function DraggableMember({ member, canDrag, isLead, onRemove, locked, interested
       {onToggleInterest && (
         <button
           className={`chip-star-btn${interested ? ' on' : ''}`}
-          title={interested ? 'Remove interest' : 'Mark interested'}
+          title={interested ? 'Remove interest' : 'Mark interested'} aria-label={`${interested ? 'Remove interest' : 'Mark interested'}: ${member.name}`} aria-pressed={!!interested}
           onClick={(e) => { e.stopPropagation(); onToggleInterest(member); }}
         ><Star size={13} /></button>
       )}
-      {onAdd && <button className="chip-star-btn chip-add" title={`Add to ${addTo}`} onClick={onAdd}><UserPlus size={14} /></button>}
+      {onInvite && <button className="chip-invite" title={`Invite ${member.name}`} aria-label={`Invite ${member.name}`} onClick={onInvite}><Mail size={13} /> Invite</button>}
+      {onAdd && <button className="chip-star-btn chip-add" title={`Add to ${addTo}`} aria-label={`Add ${member.name} to ${addTo}`} onClick={onAdd}><UserPlus size={14} /></button>}
       {isLead && <Crown size={13} className="lead-icon" title="Team lead" />}
-      {onRemove && !locked && <button className="chip-remove" onClick={onRemove} title="Remove"><Trash2 size={13} /></button>}
+      {onRemove && !locked && <button className="chip-remove" onClick={onRemove} title="Remove" aria-label={`Take ${member.name} out`}><Trash2 size={13} /></button>}
     </div>
   );
 }
@@ -789,12 +858,15 @@ function DraggableMember({ member, canDrag, isLead, onRemove, locked, interested
 // ── Team card (droppable) ────────────────────────────
 // canEdit: admins and whoever's team it is. canDrop: someone here can
 // drag, so every card takes a drop, if only to say why it can't.
-function TeamCard({ team, comp, getMember, mine, canDrop, canEdit, onAddPeople, requests, onAnswer, join, busy, anyBusy, onRemove, onCopy, showError }) {
+function TeamCard({
+  team, comp, getMember, mine, canDrop, canEdit, onAddPeople, onInvite, spaceLink, requests, onAnswer, join, busy, anyBusy, onRemove, onCopy, showError, onFinal,
+}) {
   const { setNodeRef, isOver: over } = useDroppable({ id: `team:${team.id}`, disabled: !canDrop });
   const isOver = over && canEdit && !team.locked;
   const [expanded, setExpanded] = useState(false);
   const [editName, setEditName] = useState(false);
   const [name, setName] = useState(team.name);
+  const nameAtOpen = useRef('');
   const teamMembers = (team.memberIds || []).map(getMember).filter(Boolean);
   const max = comp.teamSize || 0;
   const count = teamMembers.length;
@@ -803,9 +875,13 @@ function TeamCard({ team, comp, getMember, mine, canDrop, canEdit, onAddPeople, 
   const c = composition(teamMembers);
   const skew = c.total >= 2 && (c.eng === 0 || c.nonEng === 0); // single-background team
 
+  // true when it saved
   const patch = async (data) => {
-    try { await updateTeam(comp.id, team.id, data); }
-    catch (e) { showError(e); }
+    try {
+      await updateTeam(comp.id, team.id, data);
+      if (data.stage && FINAL_STAGES.includes(data.stage) && data.stage !== team.stage) onFinal?.(team, data.stage);
+      return true;
+    } catch (e) { showError(e); return false; }
   };
   const [answering, setAnswering] = useState('');
   const reply = async (request, accept) => { setAnswering(request.id); await onAnswer(team, request, accept); setAnswering(''); };
@@ -816,11 +892,19 @@ function TeamCard({ team, comp, getMember, mine, canDrop, canEdit, onAddPeople, 
     if (!confirm(`Delete ${team.name}?${left}`)) return;
     try { await deleteTeam(comp.id, team.id); } catch (e) { showError(e, 'The team was not deleted. Please try again.'); }
   };
-  const statusText = `${team.registered ? '● Registered' : '○ Not registered'}${comp.rounds > 0 ? ` · Round ${team.round || 0}/${comp.rounds}` : ''}${team.result ? ` · ${team.result}` : ''}`;
+  const statusText = `${team.stage ? `● ${stageLabel(team)}` : team.registered ? '● Registered' : '○ Not registered'}${comp.rounds > 0 ? ` · Round ${team.round || 0}/${comp.rounds}` : ''}${team.result ? ` · ${team.result}` : ''}`;
+  // The name as it is now, not as it was when this card first appeared.
+  const openRename = () => {
+    if (!canEdit || team.locked) return;
+    setName(team.name);
+    nameAtOpen.current = team.name;
+    setEditName(true);
+  };
   const saveName = async () => {
+    if (!editName) return;
     setEditName(false);
-    if (name.trim() && name !== team.name) await patch({ name: name.trim() });
-    else setName(team.name);
+    const next = name.trim();
+    if (next && next !== nameAtOpen.current) await patch({ name: next });
   };
   const setLead = (mid) => patch({ leadId: team.leadId === mid ? '' : mid });
 
@@ -829,22 +913,24 @@ function TeamCard({ team, comp, getMember, mine, canDrop, canEdit, onAddPeople, 
       {mine && <span className="mine-tag"><Check size={12} /> Your team</span>}
       <div className="team-card-head">
         {editName ? (
-          <input className="form-input inline" value={name} autoFocus onChange={(e) => setName(e.target.value)}
-            onBlur={saveName} onKeyDown={(e) => e.key === 'Enter' && saveName()} />
+          <input className="form-input inline" value={name} autoFocus aria-label="Team name" onChange={(e) => setName(e.target.value)}
+            onBlur={saveName} onKeyDown={(e) => { if (e.key === 'Enter') saveName(); if (e.key === 'Escape') setEditName(false); }} />
+        ) : canEdit && !team.locked ? (
+          <h3><button className="team-name name-btn" onClick={openRename} title="Rename">{team.name}</button></h3>
         ) : (
-          <h3 className={`team-name${canEdit ? '' : ' fixed'}`} onClick={() => canEdit && !team.locked && setEditName(true)}>{team.name}</h3>
+          <h3 className="team-name fixed">{team.name}</h3>
         )}
         <div className="team-head-actions">
           <span className={`size-badge${full ? ' full' : ''}${under ? ' under' : ''}`}>
             {count}{max > 0 ? `/${max}` : ''}
           </span>
           {canEdit && (
-            <button className="icon-btn" title={team.locked ? 'Unlock' : 'Lock team'} onClick={() => patch({ locked: !team.locked })}>
+            <button className="icon-btn" title={team.locked ? 'Unlock' : 'Lock team'} aria-label={team.locked ? 'Unlock' : 'Lock team'} onClick={() => patch({ locked: !team.locked })}>
               {team.locked ? <Lock size={15} /> : <Unlock size={15} />}
             </button>
           )}
-          <button className="icon-btn" title="Copy the names" onClick={onCopy}><Copy size={15} /></button>
-          {canEdit && <button className="icon-btn danger" title="Delete team" onClick={remove}><Trash2 size={15} /></button>}
+          <button className="icon-btn" title="Copy the names" aria-label="Copy the names" onClick={onCopy}><Copy size={15} /></button>
+          {canEdit && <button className="icon-btn danger" title="Delete team" aria-label="Delete team" onClick={remove}><Trash2 size={15} /></button>}
         </div>
       </div>
 
@@ -862,6 +948,7 @@ function TeamCard({ team, comp, getMember, mine, canDrop, canEdit, onAddPeople, 
                     <span className="chip-tags">{[sectionLabel(m?.section), m?.background === 'engineering' ? 'Eng' : 'Non-eng', m?.domain].filter(Boolean).join(' · ')}</span>
                   </span>
                 </div>
+                {m?.skills?.length > 0 && <div className="word-tags">{m.skills.map((w) => <span key={w} className="word-tag">{w}</span>)}</div>}
                 {r.message && <p className="team-request-note">{r.message}</p>}
                 <div className="team-request-actions">
                   <button className="btn btn-secondary slim" disabled={!!answering} onClick={() => reply(r, false)}>No</button>
@@ -890,14 +977,19 @@ function TeamCard({ team, comp, getMember, mine, canDrop, canEdit, onAddPeople, 
               <DraggableMember member={m} canDrag={canEdit} locked={team.locked} isLead={team.leadId === m.id}
                 onRemove={canEdit ? () => onRemove(team, m.id) : null} />
               {canEdit && !team.locked && (
-                <button className={`lead-btn${team.leadId === m.id ? ' on' : ''}`} title="Set as lead" onClick={() => setLead(m.id)}>
+                <button className={`lead-btn${team.leadId === m.id ? ' on' : ''}`} title="Set as lead" aria-label={`Make ${m.name} the lead`} aria-pressed={team.leadId === m.id} onClick={() => setLead(m.id)}>
                   <Crown size={13} />
                 </button>
               )}
             </div>
           ))
         )}
-        {onAddPeople && <button className="btn btn-ghost slim" onClick={onAddPeople}><UserPlus size={14} /> Add people</button>}
+        {(onInvite || onAddPeople) && (
+          <div className="team-add-row">
+            {onInvite && <button className="btn btn-secondary slim" onClick={onInvite}><Mail size={14} /> Invite</button>}
+            {onAddPeople && <button className="btn btn-ghost slim" onClick={onAddPeople}><UserPlus size={14} /> Add people</button>}
+          </div>
+        )}
       </div>
 
       {teamMembers.length > 0 && <CompositionBar members={teamMembers} />}
@@ -908,6 +1000,9 @@ function TeamCard({ team, comp, getMember, mine, canDrop, canEdit, onAddPeople, 
           ))}
         </div>
       )}
+      {team.lookingFor?.length > 0 && !full && (
+        <div className="word-tags"><span className="muted sm">Looking for</span>{team.lookingFor.map((w) => <span key={w} className="word-tag match">{w}</span>)}</div>
+      )}
 
       {suggestLock && (
         <div className="lock-hint">
@@ -917,7 +1012,7 @@ function TeamCard({ team, comp, getMember, mine, canDrop, canEdit, onAddPeople, 
       )}
 
       {canEdit ? (
-        <button className="status-toggle" onClick={() => setExpanded((e) => !e)}>
+        <button className="status-toggle" onClick={() => setExpanded((e) => !e)} aria-expanded={expanded}>
           <span>{statusText}</span>
           <ChevronDown size={15} className={expanded ? 'flip' : ''} />
         </button>
@@ -925,29 +1020,22 @@ function TeamCard({ team, comp, getMember, mine, canDrop, canEdit, onAddPeople, 
 
       {canEdit && expanded && (
         <div className="status-panel">
-          <button className={`pill-toggle${team.registered ? ' on' : ''}`} onClick={() => patch({ registered: !team.registered })}>
-            {team.registered ? <Check size={13} /> : null} Registered
-          </button>
+          {team.stage && <StageSelect team={team} save={patch} />}
+          <RegisteredToggle team={team} save={patch} />
           {team.openJoin !== undefined && (
             <button className={`pill-toggle${team.openJoin ? ' on' : ''}`} onClick={() => patch({ openJoin: !team.openJoin })} title="When this is off, people ask first">
               <DoorOpen size={13} /> {team.openJoin ? 'Anyone can join' : 'People ask first'}
             </button>
           )}
-          {comp.rounds > 0 && (
-            <div className="round-stepper">
-              <span>Round</span>
-              <button onClick={() => patch({ round: Math.max(0, (team.round || 0) - 1) })}>−</button>
-              <strong>{team.round || 0}/{comp.rounds}</strong>
-              <button onClick={() => patch({ round: Math.min(comp.rounds, (team.round || 0) + 1) })}>+</button>
-            </div>
-          )}
-          <select className="form-input slim" value={team.result || ''} onChange={(e) => patch({ result: e.target.value })}>
+          {comp.rounds > 0 && <RoundStepper value={team.round || 0} max={comp.rounds} save={patch} />}
+          <select className="form-input slim" aria-label="Result" value={team.result || ''} onChange={(e) => patch({ result: e.target.value })}>
             {RESULTS.map((r) => <option key={r} value={r}>{r ? r.charAt(0).toUpperCase() + r.slice(1) : 'No result yet'}</option>)}
           </select>
-          <textarea className="form-input slim" placeholder="Notes (mentor, submission link…)" defaultValue={team.notes || ''} maxLength={2000}
-            onBlur={(e) => e.target.value !== (team.notes || '') && patch({ notes: e.target.value })} />
+          <NotesBox notes={team.notes} save={patch} />
         </div>
       )}
+
+      {spaceLink && <Link to={spaceLink} className="btn btn-secondary full team-space-link">Team page <ArrowRight size={15} /></Link>}
 
       {join && (
         <div className="team-join">
@@ -960,6 +1048,65 @@ function TeamCard({ team, comp, getMember, mine, canDrop, canEdit, onAddPeople, 
       )}
     </div>
   );
+}
+
+// ── Finding teammates ────────────────────────────────
+const FINDER_SHOWN = 4;
+function Finder({ people, teams, peopleFirst, maxSize, onInvite, inviteTeam, joinFor, anyBusy }) {
+  const [allPeople, setAllPeople] = useState(false);
+  const [allTeams, setAllTeams] = useState(false);
+  const peopleList = (
+    <div className="finder-col" key="people">
+      <h3 className="finder-title">Looking for a team <span className="count-badge">{people.length}</span></h3>
+      {people.length === 0 ? <p className="muted sm">Nobody who marked this is without a team.</p> : (
+        <>
+          {(allPeople ? people : people.slice(0, FINDER_SHOWN)).map(({ item: m, reasons }) => (
+            <div key={m.id} className="finder-row">
+              <Avatar member={m} size={30} />
+              <div className="finder-body">
+                <Link to={`/member/${m.id}`} className="chip-name">{m.name}</Link>
+                {m.bio && <p className="finder-bio">{m.bio}</p>}
+                {m.skills?.length > 0 && <div className="word-tags">{m.skills.slice(0, 6).map((w) => <span key={w} className="word-tag">{w}</span>)}</div>}
+                {reasons.length > 0 && <span className="fit-why">{reasons.slice(0, 2).join(' · ')}</span>}
+              </div>
+              {onInvite && <button className="btn btn-secondary slim" onClick={() => onInvite(m)} title={`Invite ${m.name} to ${inviteTeam.name}`}><Mail size={13} /> Invite</button>}
+            </div>
+          ))}
+          {people.length > FINDER_SHOWN && (
+            <button className="link-btn" onClick={() => setAllPeople((v) => !v)}>{allPeople ? 'Show fewer' : `Show all ${people.length}`}</button>
+          )}
+        </>
+      )}
+    </div>
+  );
+  const teamList = (
+    <div className="finder-col" key="teams">
+      <h3 className="finder-title">Teams with a seat <span className="count-badge">{teams.length}</span></h3>
+      {teams.length === 0 ? <p className="muted sm">No team has a free seat right now.</p> : (
+        <>
+          {(allTeams ? teams : teams.slice(0, FINDER_SHOWN)).map(({ item: t, reasons }) => {
+            const join = joinFor(t);
+            return (
+              <div key={t.id} className="finder-row">
+                <div className="finder-body">
+                  <span className="chip-name">{t.name} <span className="muted sm">{sizeOf(t)}{maxSize > 0 ? `/${maxSize}` : ''}</span></span>
+                  {t.lookingFor?.length > 0 && <div className="word-tags"><span className="muted sm">Looking for</span>{t.lookingFor.map((w) => <span key={w} className="word-tag match">{w}</span>)}</div>}
+                  {reasons.length > 0 && <span className="fit-why">{reasons.slice(0, 2).join(' · ')}</span>}
+                </div>
+                {join && !join.disabled && (
+                  <button className="btn btn-secondary slim" onClick={join.onClick} disabled={anyBusy}><join.icon size={13} /> {join.label}</button>
+                )}
+              </div>
+            );
+          })}
+          {teams.length > FINDER_SHOWN && (
+            <button className="link-btn" onClick={() => setAllTeams((v) => !v)}>{allTeams ? 'Show fewer' : `Show all ${teams.length}`}</button>
+          )}
+        </>
+      )}
+    </div>
+  );
+  return <section className="finder">{peopleFirst ? [peopleList, teamList] : [teamList, peopleList]}</section>;
 }
 
 // ── Small presentational helpers ─────────────────────
@@ -976,16 +1123,6 @@ function DetailBlock({ label, value }) {
     <div className="detail-block">
       <span className="detail-key">{label}</span>
       <p>{value}</p>
-    </div>
-  );
-}
-function Modalish({ onClose, title, children }) {
-  return (
-    <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal">
-        <div className="modal-header"><h2>{title}</h2></div>
-        {children}
-      </div>
     </div>
   );
 }

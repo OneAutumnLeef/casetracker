@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useAppData } from '../App';
+import CalendarSubscribe from '../components/CalendarSubscribe';
 import {
   Calendar, Award, Users, Layers, ChevronLeft, ChevronRight, ChevronDown, List, LayoutGrid, Check, Clock, CalendarPlus, Star,
 } from 'lucide-react';
 import {
-  deadlineInfo, daysUntil, formatDate, eventType, EVENT_TYPES, EVENT_TYPE_KEYS,
+  deadlineInfo, daysUntil, formatDate, parseDay, eventType, EVENT_TYPES, EVENT_TYPE_KEYS,
   eventsByDate, monthGrid, isoDate, sameDay, colorForName, initials, buildICS, isFlagship,
 } from '../utils';
 
@@ -28,7 +29,6 @@ function CompMark({ comp, size = 26 }) {
 
 export default function CalendarPage() {
   const { competitions, allTeams, viewMember, loading, openClaim } = useAppData();
-  const navigate = useNavigate();
   // A month of 150 competitions doesn't fit on a phone, so phones start with the list.
   const [view, setView] = useState(() => (window.matchMedia('(max-width: 720px)').matches ? 'list' : 'month'));
   const [mine, setMine] = useState(false);
@@ -120,18 +120,25 @@ export default function CalendarPage() {
               className={`cal-cell${dim ? ' dim' : ''}${isToday ? ' today' : ''}${evs.length ? ' has' : ''}${selected === iso ? ' selected' : ''}`}
               onClick={() => setSelected(evs.length ? (selected === iso ? null : iso) : null)}
             >
-              <span className="cal-cell-day">{d.getDate()}{isToday && <em> Today</em>}</span>
+              {evs.length ? (
+                <button
+                  className="cal-cell-day" aria-pressed={selected === iso}
+                  aria-label={`${formatDate(iso, { weekday: 'long', day: 'numeric', month: 'long' })}: ${evs.length} date${evs.length !== 1 ? 's' : ''}`}
+                  onClick={(ev) => { ev.stopPropagation(); setSelected(selected === iso ? null : iso); }}
+                >{d.getDate()}{isToday && <em> Today</em>}</button>
+              ) : <span className="cal-cell-day">{d.getDate()}{isToday && <em> Today</em>}</span>}
               <div className="cal-cell-events">
                 {evs.slice(0, 3).map((e, i) => (
-                  <span
+                  <Link
                     key={i}
+                    to={`/competition/${e.compId}`}
                     className={`cal-evt${isFlagship(e.comp) ? ' flagship' : ''}`}
                     style={{ borderLeftColor: eventType(e.type).color }}
-                    onClick={(ev) => { ev.stopPropagation(); navigate(`/competition/${e.compId}`); }}
+                    onClick={(ev) => ev.stopPropagation()}
                     title={`${e.comp.name}: ${e.label}`}
                   >
                     {isFlagship(e.comp) && <Star size={9} />}{e.comp.name}
-                  </span>
+                  </Link>
                 ))}
                 {evs.length > 3 && <span className="cal-more">+{evs.length - 3} more</span>}
               </div>
@@ -145,7 +152,7 @@ export default function CalendarPage() {
       </div>
 
       {selected
-        ? <DayDetail key={selected} iso={selected} events={byDate[selected] || []} myStatus={myStatus} onOpen={(id) => navigate(`/competition/${id}`)} />
+        ? <DayDetail key={selected} iso={selected} events={byDate[selected] || []} myStatus={myStatus} />
         : <p className="cal-hint muted sm">Tap a day to see everything on it.</p>}
     </div>
   );
@@ -166,7 +173,7 @@ export default function CalendarPage() {
   }, [viewComps]);
 
   const rows = (items) => items.map((c) => (
-    <CompRow key={c.id} comp={c} st={myStatus[c.id]} people={peopleIn[c.id] || 0} onOpen={() => navigate(`/competition/${c.id}`)} />
+    <CompRow key={c.id} comp={c} st={myStatus[c.id]} people={peopleIn[c.id] || 0} />
   ));
   const ListView = (
     <>
@@ -202,6 +209,8 @@ export default function CalendarPage() {
         </div>
       </div>
 
+      <CalendarSubscribe />
+
       <div className="cal-filters">
         <div className="view-toggle">
           <button className={`vt-btn${mineOn ? '' : ' active'}`} onClick={() => setMine(false)}>All deadlines</button>
@@ -232,7 +241,7 @@ export default function CalendarPage() {
 }
 
 // Everything on one day, below the month.
-function DayDetail({ iso, events, myStatus, onOpen }) {
+function DayDetail({ iso, events, myStatus }) {
   const [all, setAll] = useState(false);
   const ref = useRef(null);
   // On a phone the list opens below the fold.
@@ -244,7 +253,7 @@ function DayDetail({ iso, events, myStatus, onOpen }) {
       {shown.map((e, i) => {
         const t = eventType(e.type);
         return (
-          <div key={i} className="cal-detail-row" onClick={() => onOpen(e.compId)}>
+          <Link key={i} to={`/competition/${e.compId}`} className="cal-detail-row">
             <CompMark comp={e.comp} size={34} />
             <div className="cal-detail-body">
               <div className="cal-detail-name">{isFlagship(e.comp) && <Star size={12} className="flag-star" />}{e.comp.name}</div>
@@ -252,7 +261,7 @@ function DayDetail({ iso, events, myStatus, onOpen }) {
             </div>
             {myStatus[e.compId] && <StatusChip st={myStatus[e.compId]} />}
             <span className="tl-type" style={{ color: t.color, borderColor: t.color + '55' }}>{t.label}</span>
-          </div>
+          </Link>
         );
       })}
       {events.length > shown.length && (
@@ -276,14 +285,14 @@ function Section({ title, count, tone, folded = false, children }) {
   );
 }
 
-function CompRow({ comp: c, st, people, onOpen }) {
+function CompRow({ comp: c, st, people }) {
   const dl = deadlineInfo(c.deadline);
   const flagship = isFlagship(c);
   return (
-    <div className={`cal-row${flagship ? ' flagship' : ''}`} onClick={onOpen}>
+    <Link to={`/competition/${c.id}`} className={`cal-row${flagship ? ' flagship' : ''}`}>
       <div className={`cal-date ${dl.tone}`}>
-        <span className="cal-day">{c.deadline ? new Date(c.deadline).getDate() : '?'}</span>
-        <span className="cal-mon">{c.deadline ? new Date(c.deadline).toLocaleDateString('en-IN', { month: 'short' }) : ''}</span>
+        <span className="cal-day">{c.deadline ? parseDay(c.deadline).getDate() : '?'}</span>
+        <span className="cal-mon">{c.deadline ? parseDay(c.deadline).toLocaleDateString('en-IN', { month: 'short' }) : ''}</span>
       </div>
       <div className="cal-body">
         <div className="cal-name">{flagship && <Star size={13} className="flag-star" />}{c.name}</div>
@@ -300,7 +309,7 @@ function CompRow({ comp: c, st, people, onOpen }) {
           {c.rounds > 0 && <span className="badge"><Layers size={11} /> {c.rounds} round{c.rounds !== 1 ? 's' : ''}</span>}
         </div>
       </div>
-    </div>
+    </Link>
   );
 }
 

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { UserCircle2, LogOut, Eye, BadgeCheck, UserPlus2 } from 'lucide-react';
 import { useAppData } from '../App';
 import { signOutUser } from '../supabase/auth';
+import { errorText } from '../supabase/services';
 import { initials, colorForName } from '../utils';
 import MemberCombobox from './MemberCombobox';
 
@@ -11,7 +12,16 @@ import MemberCombobox from './MemberCombobox';
 export default function AccountMenu({ onClaim }) {
   const { user, me, isAdmin, allMembers, viewMemberId, setViewMember } = useAppData();
   const [open, setOpen] = useState(false);
+  const [signOutError, setSignOutError] = useState('');
+  const [signingOut, setSigningOut] = useState(false);
   const ref = useRef(null);
+  const signOut = async () => {
+    setSigningOut(true);
+    setSignOutError('');
+    try { await signOutUser(); }
+    catch (e) { setSignOutError(errorText(e, 'You are still signed in. Please try again.')); }
+    setSigningOut(false);
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -62,9 +72,12 @@ export default function AccountMenu({ onClaim }) {
           )}
 
           {!user.isDemo && (
-            <button className="account-item danger" onClick={() => signOutUser()}>
-              <LogOut size={15} /> Sign out
+            <button className="account-item danger" onClick={signOut} disabled={signingOut}>
+              <LogOut size={15} /> {signingOut ? 'Signing out…' : 'Sign out'}
             </button>
+          )}
+          {signOutError && (
+            <p className="form-error account-error" role="alert">{signOutError}</p>
           )}
         </div>
       )}

@@ -75,4 +75,9 @@ export function redirectError() {
   return params.get('error_description') || params.get('error') || '';
 }
 
-export const signOutUser = () => supabase.auth.signOut();
+// Signs out this browser only (other phones and laptops stay signed in).
+// Offline, nothing changes and the error says why.
+export async function signOutUser() {
+  const { error } = await supabase.auth.signOut({ scope: 'local' });
+  if (error) throw error;
+}

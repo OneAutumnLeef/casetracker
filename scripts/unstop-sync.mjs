@@ -12,14 +12,17 @@
 //   4. Archive: completed comps >30 days past deadline drop out of the
 //      client's live query (archived = true).
 //   5. Queue GC: delete error'd sync_requests older than 7 days.
+//   6. Calendar: deadlines.ics in the public `calendar` bucket, written only
+//      when it changed. Nothing that goes wrong there fails the run.
 //
 // (The old ghost-member GC is gone: Postgres FK cascades make it impossible
 // for a deleted member to linger in a team.)
 import { openSupa, ok, fetchAllRows, daysAgoIso } from './lib/supa.mjs';
 import {
   fetchOpenListings, fetchDetail, extractLookupKey, normalizeToRow, isUnstopInput, findExisting,
-  indexExisting, upsertComp, fetchDedupeCandidates, isoToday, statusFor, endDateOf,
+  indexExisting, upsertComp, fetchDedupeCandidates, isoToday, statusFor, endDateOf, fetchHandTagged,
 } from './lib/unstop.mjs';
+import { publishCalendar } from './lib/ics.mjs';
 import { classify } from './lib/relevance.mjs';
 import { fetchWebCompetition, upsertWebComp } from './lib/web.mjs';
 
@@ -31,6 +34,7 @@ let queued = 0;
 let queueErr = 0;
 {
   const reqs = ok(await supa.from('sync_requests').select('*').eq('status', 'pending'));
+  const handTagged = reqs.length ? await fetchHandTagged(supa) : new Set();
   for (const r of reqs) {
     try {
       // Route: Unstop links/ids go through the Unstop API; anything else
@@ -39,6 +43,7 @@ let queueErr = 0;
       if (isUnstopInput(r.url)) {
         const row = normalizeToRow(await fetchDetail(extractLookupKey(r.url)));
         const index = indexExisting(await fetchDedupeCandidates(supa, row));
+        index.handTagged = handTagged;
         res = await upsertComp(supa, index, row);
       } else {
         res = await upsertWebComp(supa, await fetchWebCompetition(r.url));
@@ -67,6 +72,7 @@ const existing = await fetchAllRows(() => supa.from('competitions')
   .select('id, unstop_id, name, external_link, deadline, status, prize, register_count, views_count, archived, source, timeline, tags')
   .order('id'));
 const index = indexExisting(existing);
+index.handTagged = await fetchHandTagged(supa); // their tags are left as people set them
 let added = 0, updated = 0, unchanged = 0, flagships = 0;
 let syncError = null;
 try {
@@ -132,7 +138,19 @@ const { data: gcRows } = await supa.from('sync_requests')
   .select('id');
 const gcReqs = gcRows?.length || 0;
 
-console.log(`Full sync done — queue:${queued} (${queueErr} err) · added:${added} · updated:${updated} · unchanged:${unchanged} · closed:${closed} · archived:${archived} · kept after a date edit:${kept} · reqGC:${gcReqs}`);
+// ── 6. calendar file ─────────────────────────────────
+// Read fresh, after the changes above. A missing bucket (the old database) or
+// any storage trouble is logged and skipped; the run goes on.
+let calendar;
+try {
+  const rows = await fetchAllRows(() => supa.from('competitions')
+    .select('id, name, organizer, deadline, tags, archived, external_link').eq('archived', false).order('id'));
+  const res = await publishCalendar(supa, rows, { today });
+  calendar = res.action === 'skipped' ? `skipped (${res.reason})` : `${res.action}, ${res.events} deadlines`;
+} catch (e) { calendar = `skipped (${e?.message || e})`; }
+console.log(`calendar: ${calendar}`);
+
+console.log(`Full sync done — queue:${queued} (${queueErr} err) · added:${added} · updated:${updated} · unchanged:${unchanged} · closed:${closed} · archived:${archived} · kept after a date edit:${kept} · reqGC:${gcReqs} · calendar: ${calendar}`);
 if (syncError) {
   console.error(`Unstop sync failed: ${syncError?.message || syncError}`);
   process.exit(1);

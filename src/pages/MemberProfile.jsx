@@ -1,13 +1,15 @@
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import { useParams, Link } from 'react-router-dom';
 import { useAppData } from '../App';
-import { ArrowLeft, Trophy, Users, AlertTriangle, Star, BadgeCheck } from 'lucide-react';
+import { ArrowLeft, Trophy, Users, AlertTriangle, Star, BadgeCheck, Edit3 } from 'lucide-react';
 import Avatar from '../components/Avatar';
+import ProfileModal from '../components/ProfileModal';
 import { deadlineInfo, formatDate, domainColor, domainAbbr, sectionLabel } from '../utils';
 
 export default function MemberProfile() {
   const { id } = useParams();
-  const { allMembers, currentBatch, loading, competitions, allTeams } = useAppData();
-  const navigate = useNavigate();
+  const { allMembers, currentBatch, loading, competitions, allTeams, user, isAdmin, config } = useAppData();
+  const [editing, setEditing] = useState(false);
   const member = allMembers.find((m) => m.id === id);
 
   if (!member) return <div className="animate-fade-up"><Link to="/members" className="back-link"><ArrowLeft size={16} /> Back</Link><p className="muted">{loading ? 'Loading…' : 'This person is not on the list any more.'}</p></div>;
@@ -36,8 +38,22 @@ export default function MemberProfile() {
             <span className="mini-tag count">{memberTeams.length} team{memberTeams.length !== 1 ? 's' : ''}</span>
             {member.uid && <span className="mini-tag claimed"><BadgeCheck size={12} /> Account linked</span>}
           </div>
+          {member.bio && <p className="profile-bio">{member.bio}</p>}
+          {(member.skills?.length > 0 || member.themes?.length > 0) && (
+            <div className="profile-words">
+              {member.skills?.length > 0 && <div className="word-tags"><span className="muted sm">Good at</span>{member.skills.map((w) => <span key={w} className="word-tag">{w}</span>)}</div>}
+              {member.themes?.length > 0 && <div className="word-tags"><span className="muted sm">Likes</span>{member.themes.map((w) => <span key={w} className="word-tag match">{w}</span>)}</div>}
+            </div>
+          )}
+          {/* Skills, themes and bio: the person linked to the name, and admins. */}
+          {config?.upgraded && member.uid && (member.uid === user?.uid || isAdmin) && (
+            <button className="btn btn-secondary slim profile-edit" onClick={() => setEditing(true)}>
+              <Edit3 size={14} /> {member.uid === user?.uid ? 'Edit your profile' : 'Edit profile'}
+            </button>
+          )}
         </div>
       </div>
+      {editing && <ProfileModal member={member} onClose={() => setEditing(false)} />}
 
       <h3 className="section-title sm" style={{ marginBottom: 20 }}>Across every competition</h3>
 
@@ -48,7 +64,7 @@ export default function MemberProfile() {
           {rows.map(({ comp, team, conflict, interested }) => {
             const dl = deadlineInfo(comp.deadline);
             return (
-              <div key={comp.id} className={`assignment-card${team ? ' assigned' : interested ? ' interested' : ''}`} onClick={() => navigate(`/competition/${comp.id}`)}>
+              <Link key={comp.id} to={`/competition/${comp.id}`} className={`assignment-card${team ? ' assigned' : interested ? ' interested' : ''}`}>
                 <div className="assignment-top">
                   <span className={`status-pill ${comp.status || 'upcoming'}`}>{comp.status || 'upcoming'}</span>
                   {comp.deadline && <span className={`deadline-tag ${dl.tone}`}>{formatDate(comp.deadline, { day: 'numeric', month: 'short' })}</span>}
@@ -62,7 +78,7 @@ export default function MemberProfile() {
                 ) : (
                   <p className="not-assigned">{comp.isIndividual ? 'Individual competition' : 'Not on a team yet'}</p>
                 )}
-              </div>
+              </Link>
             );
           })}
         </div>

@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { cloneElement, useId, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import Modal from './Modal';
-import { addCompetition, updateCompetition, errorText } from '../supabase/services';
+import { addCompetition, updateCompetition, newId, errorText } from '../supabase/services';
 import { EVENT_TYPE_KEYS, eventType } from '../utils';
 
 const STATUS_OPTIONS = [
@@ -11,10 +11,43 @@ const STATUS_OPTIONS = [
   { value: 'completed', label: 'Completed' },
 ];
 
+// "2–4" from the sizes, or one number.
+const autoLabel = (min, max) => (min && max && min !== max ? `${min}–${max}` : String(max || min || ''));
+
+// A label tied to its field, so a screen reader says what the field is for.
+function Field({ label, children }) {
+  const id = useId();
+  return (
+    <div className="form-group">
+      <label className="form-label" htmlFor={id}>{label}</label>
+      {cloneElement(children, { id })}
+    </div>
+  );
+}
+
+// What the form sends, from what is typed in it.
+function toPayload(form, timeline) {
+  const min = Number(form.teamSizeMin) || 0;
+  const max = Number(form.teamSize) || 0;
+  return {
+    ...form,
+    teamSizeMin: min,
+    teamSize: max,
+    rounds: Number(form.rounds) || 0,
+    teamSizeLabel: form.teamSizeLabel.trim() || autoLabel(min, max),
+    tags: form.tags.split(',').map((t) => t.trim()).filter(Boolean),
+    isIndividual: max === 1 ? true : form.isIndividual,
+    timeline: timeline
+      .filter((r) => r.label.trim())
+      .map((r) => ({ label: r.label.trim(), date: r.date || '', time: r.time || '', type: r.type || 'event' })),
+  };
+}
+
 // One form, used for both creating and editing a competition.
 export default function CompetitionFormModal({ competition, onClose, onSaved }) {
   const editing = Boolean(competition);
-  const [form, setForm] = useState({
+  const [newCompId] = useState(() => newId('comp')); // the same on every try
+  const [initial] = useState(() => ({
     name: competition?.name || '',
     organizer: competition?.organizer || '',
     description: competition?.description || '',
@@ -24,7 +57,9 @@ export default function CompetitionFormModal({ competition, onClose, onSaved }) 
     externalLink: competition?.externalLink || '',
     teamSizeMin: competition?.teamSizeMin ?? '',
     teamSize: competition?.teamSize ?? '',
-    teamSizeLabel: competition?.teamSizeLabel || '',
+    // Only a label someone typed. The automatic one follows the sizes.
+    teamSizeLabel: competition?.teamSizeLabel && competition.teamSizeLabel !== autoLabel(competition.teamSizeMin || 0, competition.teamSize || 0)
+      ? competition.teamSizeLabel : '',
     rounds: competition?.rounds ?? '',
     deadline: competition?.deadline || '',
     prize: competition?.prize || '',
@@ -34,8 +69,10 @@ export default function CompetitionFormModal({ competition, onClose, onSaved }) 
     status: competition?.status || 'upcoming',
     isIndividual: competition?.isIndividual || false,
     unconfirmed: competition?.unconfirmed || false,
-  });
-  const [timeline, setTimeline] = useState(() => (competition?.timeline || []).map((e) => ({ ...e })));
+  }));
+  const [form, setForm] = useState(initial);
+  const [initialTimeline] = useState(() => (competition?.timeline || []).map((e) => ({ label: '', date: '', time: '', type: 'event', ...e })));
+  const [timeline, setTimeline] = useState(initialTimeline);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const set = (k, v) => setForm((p) => ({ ...p, [k]: v }));
@@ -48,23 +85,14 @@ export default function CompetitionFormModal({ competition, onClose, onSaved }) 
     if (!form.name.trim()) return;
     setSaving(true);
     setError('');
-    const min = Number(form.teamSizeMin) || 0;
-    const max = Number(form.teamSize) || 0;
-    const label = form.teamSizeLabel.trim() || (min && max && min !== max ? `${min}–${max}` : String(max || min || '')) || '';
-    const payload = {
-      ...form,
-      teamSizeMin: min,
-      teamSize: max,
-      rounds: Number(form.rounds) || 0,
-      teamSizeLabel: label,
-      tags: form.tags.split(',').map((t) => t.trim()).filter(Boolean),
-      isIndividual: max === 1 ? true : form.isIndividual,
-      timeline: timeline
-        .filter((r) => r.label.trim())
-        .map((r) => ({ label: r.label.trim(), date: r.date || '', time: r.time || '', type: r.type || 'event' })),
-    };
+    const payload = toPayload(form, timeline);
+    // Someone else may have changed other fields meanwhile: send only what was
+    // changed here, so their changes stay.
+    const before = toPayload(initial, initialTimeline);
+    const changed = Object.fromEntries(Object.entries(payload).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(before[k])));
     try {
-      const result = editing ? await updateCompetition(competition.id, payload) : await addCompetition(payload);
+      if (editing && !Object.keys(changed).length) { onClose(); return; }
+      const result = editing ? await updateCompetition(competition.id, changed) : await addCompetition(payload, newCompId);
       onSaved?.(result);
       onClose();
     } catch (e) {
@@ -76,89 +104,72 @@ export default function CompetitionFormModal({ competition, onClose, onSaved }) 
   return (
     <Modal onClose={onClose} title={editing ? 'Edit competition' : 'New competition'}>
       <div className="form-grid">
-        <div className="form-group">
-          <label className="form-label">Competition name *</label>
+        <Field label="Competition name *">
           <input className="form-input" placeholder="e.g. Trilytics '26" value={form.name} onChange={(e) => set('name', e.target.value)} autoFocus />
-        </div>
-        <div className="form-group">
-          <label className="form-label">Organizer</label>
+        </Field>
+        <Field label="Organizer">
           <input className="form-input" placeholder="e.g. IIM Calcutta" value={form.organizer} onChange={(e) => set('organizer', e.target.value)} />
-        </div>
-        <div className="form-group">
-          <label className="form-label">Description</label>
+        </Field>
+        <Field label="Description">
           <textarea className="form-input" placeholder="Short summary of the competition…" value={form.description} onChange={(e) => set('description', e.target.value)} />
-        </div>
-        <div className="form-group">
-          <label className="form-label">Problem statement / what it asks for</label>
+        </Field>
+        <Field label="Problem statement / what it asks for">
           <textarea className="form-input" placeholder="The actual task teams must solve…" value={form.problemStatement} onChange={(e) => set('problemStatement', e.target.value)} />
-        </div>
-        <div className="form-group">
-          <label className="form-label">Format / rounds breakdown</label>
+        </Field>
+        <Field label="Format / rounds breakdown">
           <textarea className="form-input" placeholder="e.g. R1 Quiz → R2 Deck → R3 Finale" value={form.format} onChange={(e) => set('format', e.target.value)} />
-        </div>
+        </Field>
 
         <div className="form-row">
-          <div className="form-group">
-            <label className="form-label">Image URL</label>
+          <Field label="Image URL">
             <input className="form-input" placeholder="https://… (logo / banner)" value={form.imageUrl} onChange={(e) => set('imageUrl', e.target.value)} />
-          </div>
-          <div className="form-group">
-            <label className="form-label">Official link</label>
+          </Field>
+          <Field label="Official link">
             <input className="form-input" placeholder="https://unstop.com/…" value={form.externalLink} onChange={(e) => set('externalLink', e.target.value)} />
-          </div>
+          </Field>
         </div>
 
         <div className="form-row">
-          <div className="form-group">
-            <label className="form-label">Min team size</label>
+          <Field label="Min team size">
             <input className="form-input" type="number" min="0" placeholder="1" value={form.teamSizeMin} onChange={(e) => set('teamSizeMin', e.target.value)} />
-          </div>
-          <div className="form-group">
-            <label className="form-label">Max team size</label>
+          </Field>
+          <Field label="Max team size">
             <input className="form-input" type="number" min="0" placeholder="4" value={form.teamSize} onChange={(e) => set('teamSize', e.target.value)} />
-          </div>
-          <div className="form-group">
-            <label className="form-label">Size label (optional)</label>
+          </Field>
+          <Field label="Size label (optional)">
             <input className="form-input" placeholder="auto: 1–4" value={form.teamSizeLabel} onChange={(e) => set('teamSizeLabel', e.target.value)} />
-          </div>
+          </Field>
         </div>
 
         <div className="form-row">
-          <div className="form-group">
-            <label className="form-label">Rounds</label>
+          <Field label="Rounds">
             <input className="form-input" type="number" min="0" value={form.rounds} onChange={(e) => set('rounds', e.target.value)} />
-          </div>
-          <div className="form-group">
-            <label className="form-label">Deadline</label>
+          </Field>
+          <Field label="Deadline">
             <input className="form-input" type="date" value={form.deadline} onChange={(e) => set('deadline', e.target.value)} />
-          </div>
-          <div className="form-group">
-            <label className="form-label">Prize</label>
+          </Field>
+          <Field label="Prize">
             <input className="form-input" placeholder="₹2,50,000" value={form.prize} onChange={(e) => set('prize', e.target.value)} />
-          </div>
+          </Field>
         </div>
 
         <div className="form-row">
-          <div className="form-group">
-            <label className="form-label">Registration fee</label>
+          <Field label="Registration fee">
             <input className="form-input" placeholder="Not known" value={form.regFee} onChange={(e) => set('regFee', e.target.value)} />
-          </div>
-          <div className="form-group">
-            <label className="form-label">Status</label>
+          </Field>
+          <Field label="Status">
             <select className="form-input" value={form.status} onChange={(e) => set('status', e.target.value)}>
               {STATUS_OPTIONS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
             </select>
-          </div>
+          </Field>
         </div>
 
-        <div className="form-group">
-          <label className="form-label">Eligibility</label>
+        <Field label="Eligibility">
           <input className="form-input" placeholder="Who can apply" value={form.eligibility} onChange={(e) => set('eligibility', e.target.value)} />
-        </div>
-        <div className="form-group">
-          <label className="form-label">Tags / themes (comma separated)</label>
+        </Field>
+        <Field label="Tags / themes (comma separated)">
           <input className="form-input" placeholder="Analytics, Strategy, Finance" value={form.tags} onChange={(e) => set('tags', e.target.value)} />
-        </div>
+        </Field>
         <label className="checkbox-row">
           <input type="checkbox" checked={form.isIndividual} onChange={(e) => set('isIndividual', e.target.checked)} />
           <span>Individual participation (no teams)</span>
@@ -169,18 +180,18 @@ export default function CompetitionFormModal({ competition, onClose, onSaved }) 
         </label>
 
         <div className="form-group">
-          <label className="form-label">Timeline (start → finish)</label>
+          <span className="form-label" id="tl-head">Timeline (start → finish)</span>
           <p className="muted sm" style={{ marginBottom: 4 }}>Add each step. Steps with a date show up on the Calendar. Leave the date empty if it isn’t known yet.</p>
-          <div className="tl-editor">
+          <div className="tl-editor" role="group" aria-labelledby="tl-head">
             {timeline.map((r, i) => (
               <div key={i} className="tl-edit-row">
                 <span className="tl-edit-dot" style={{ background: eventType(r.type).color }} />
-                <input className="form-input slim" placeholder="Step (e.g. Round 1: Quiz)" value={r.label} onChange={(e) => setRow(i, 'label', e.target.value)} />
-                <input className="form-input slim tl-edit-date" type="date" value={r.date} onChange={(e) => setRow(i, 'date', e.target.value)} />
-                <select className="form-input slim tl-edit-type" value={r.type} onChange={(e) => setRow(i, 'type', e.target.value)}>
+                <input className="form-input slim" placeholder="Step (e.g. Round 1: Quiz)" aria-label={`Step ${i + 1}`} value={r.label} onChange={(e) => setRow(i, 'label', e.target.value)} />
+                <input className="form-input slim tl-edit-date" type="date" aria-label={`Date of step ${i + 1}`} value={r.date} onChange={(e) => setRow(i, 'date', e.target.value)} />
+                <select className="form-input slim tl-edit-type" aria-label={`Kind of step ${i + 1}`} value={r.type} onChange={(e) => setRow(i, 'type', e.target.value)}>
                   {EVENT_TYPE_KEYS.map((k) => <option key={k} value={k}>{eventType(k).label}</option>)}
                 </select>
-                <button type="button" className="icon-btn danger" onClick={() => removeRow(i)}><Trash2 size={14} /></button>
+                <button type="button" className="icon-btn danger" onClick={() => removeRow(i)} aria-label={`Remove step ${i + 1}`} title="Remove"><Trash2 size={14} /></button>
               </div>
             ))}
             <button type="button" className="btn btn-secondary tl-add" onClick={addRow}><Plus size={14} /> Add milestone</button>

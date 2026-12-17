@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAppData } from '../App';
 import { addMember, addMembers, updateMember, setMemberEmail, deleteMember, errorText } from '../supabase/services';
 import { Plus, Search, Trash2, Edit3, User, Upload, Users, BadgeCheck, CheckCircle2 } from 'lucide-react';
@@ -10,11 +10,23 @@ import {
   AVATAR_COLORS, colorForName, parseMemberLines, planImport, composition, inBatch,
   DOMAINS, domainColor, domainAbbr, sectionsIn, sectionLabel,
 } from '../utils';
+import { hasWord } from '../teammates';
+
+// Every word people used, most used first: the options of the skill and theme filters.
+const wordsUsed = (members, field) => {
+  const count = new Map();
+  members.forEach((m) => (m[field] || []).forEach((w) => {
+    const k = w.toLowerCase();
+    const was = count.get(k) || { word: w, n: 0 };
+    count.set(k, { ...was, n: was.n + 1 });
+  }));
+  return [...count.values()].sort((a, b) => b.n - a.n || a.word.localeCompare(b.word));
+};
 
 const PAGE_SIZE = 96; // keep phone DOM light with a 500-person batch
 
 export default function MembersPage() {
-  const { allMembers, currentBatch, allTeams, loading, isAdmin, user } = useAppData();
+  const { allMembers, currentBatch, allTeams, loading, isAdmin, user, config } = useAppData();
   const [batch, setBatch] = useState(''); // '' = current batch
   const members = useMemo(() => allMembers.filter((m) => inBatch(m, batch, currentBatch)), [allMembers, batch, currentBatch]);
   const [flash, setFlash] = useState('');
@@ -26,10 +38,14 @@ export default function MembersPage() {
   const [gFilter, setGFilter] = useState('all');
   const [bFilter, setBFilter] = useState('all');
   const [sFilter, setSFilter] = useState('all');
+  const [skill, setSkill] = useState('');
+  const [theme, setTheme] = useState('');
   const [limit, setLimit] = useState(PAGE_SIZE);
   const navigate = useNavigate();
 
   const sections = useMemo(() => sectionsIn(members), [members]);
+  const skillsUsed = useMemo(() => wordsUsed(members, 'skills'), [members]);
+  const themesUsed = useMemo(() => wordsUsed(members, 'themes'), [members]);
   const teamCounts = useMemo(() => {
     const map = {};
     allTeams.forEach((t) => (t.memberIds || []).forEach((mid) => { map[mid] = (map[mid] || 0) + 1; }));
@@ -41,6 +57,8 @@ export default function MembersPage() {
     if (gFilter !== 'all' && m.gender !== gFilter) return false;
     if (bFilter !== 'all' && m.background !== bFilter) return false;
     if (sFilter !== 'all' && m.section !== sFilter) return false;
+    if (skill && !hasWord(m.skills, skill)) return false;
+    if (theme && !hasWord(m.themes, theme)) return false;
     return true;
   });
   const shown = filtered.slice(0, limit);
@@ -92,6 +110,20 @@ export default function MembersPage() {
             </button>
           ))}
         </div>
+        {config?.upgraded && (skillsUsed.length > 0 || themesUsed.length > 0 || skill || theme) && (
+          <div className="word-filters">
+            <select className="form-input slim" aria-label="Filter by skill" value={skill} onChange={(e) => { setSkill(e.target.value); setLimit(PAGE_SIZE); }}>
+              <option value="">Any skill</option>
+              {skill && !skillsUsed.some((w) => w.word === skill) && <option value={skill}>{skill}</option>}
+              {skillsUsed.map((w) => <option key={w.word} value={w.word}>{w.word} ({w.n})</option>)}
+            </select>
+            <select className="form-input slim" aria-label="Filter by theme" value={theme} onChange={(e) => { setTheme(e.target.value); setLimit(PAGE_SIZE); }}>
+              <option value="">Any theme</option>
+              {theme && !themesUsed.some((w) => w.word === theme) && <option value={theme}>{theme}</option>}
+              {themesUsed.map((w) => <option key={w.word} value={w.word}>{w.word} ({w.n})</option>)}
+            </select>
+          </div>
+        )}
         <div className="toolbar-spacer" />
         {isAdmin && <button className="btn btn-secondary" onClick={() => setShowBulk(true)}><Upload size={16} /> Bulk import</button>}
         <button className="btn btn-primary" onClick={() => setShowAdd(true)}><Plus size={16} /> Add member</button>
@@ -111,7 +143,10 @@ export default function MembersPage() {
           ) : <p>An admin has not added the batch list yet.</p>}
         </div>
       ) : filtered.length === 0 ? (
-        <div className="empty-card"><User size={44} /><h3>No members match</h3><p>Try a different search or filter.</p></div>
+        <div className="empty-card">
+          <User size={44} /><h3>No members match</h3><p>Try a different search or filter.</p>
+          {(skill || theme) && <button className="btn btn-secondary" onClick={() => { setSkill(''); setTheme(''); }}>Any skill or theme</button>}
+        </div>
       ) : (
         <>
           <div className="member-grid">
@@ -120,7 +155,7 @@ export default function MembersPage() {
                 <Avatar member={m} size={52} />
                 <div className="member-info">
                   <div className="member-name">
-                    {m.name}
+                    <Link to={`/member/${m.id}`} className="member-card-link" onClick={(e) => e.stopPropagation()}>{m.name}</Link>
                     {m.uid && <BadgeCheck size={14} className="claimed-badge" title="Account linked" />}
                   </div>
                   <div className="member-tags">
@@ -130,6 +165,7 @@ export default function MembersPage() {
                     <span className="mini-tag bg">{m.background === 'engineering' ? 'Eng' : 'Non-eng'}</span>
                     <span className="mini-tag domain" style={{ color: domainColor(m.domain), background: domainColor(m.domain) + '22' }}>{domainAbbr(m.domain)}</span>
                     <span className="mini-tag count">{teamCounts[m.id] || 0} teams</span>
+                    {(m.skills || []).slice(0, 3).map((w) => <span key={w} className={`mini-tag${skill && hasWord([skill], w) ? ' word-hit' : ''}`}>{w}</span>)}
                   </div>
                 </div>
                 <div className="member-actions" onClick={(e) => e.stopPropagation()}>

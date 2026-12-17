@@ -83,6 +83,17 @@ export function errorText(e, fallback = 'That didn’t save. Please try again.')
 
 const genId = (prefix) => `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 export const newTeamId = () => genId('team');
+// A form makes its id once, so trying again after a lost answer can't add the
+// same thing twice.
+export const newId = (kind) => genId(kind);
+// Insert with a known id. If the first try did arrive and only the answer was
+// lost, the row is already there: that counts as saved.
+async function insertOnce(table, rows) {
+  const res = await supabase.from(table).insert(rows).select();
+  if (res.error?.code !== '23505') return res;
+  const again = await supabase.from(table).select('*').in('id', rows.map((r) => r.id));
+  return again.data?.length === rows.length ? again : res;
+}
 const clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
 
 // ── Row ↔ app-shape mapping ──────────────────────────
@@ -92,6 +103,8 @@ const rowToMember = (r) => clean({
   uid: r.user_id || undefined, claimedAt: r.claimed_at || undefined, createdAt: r.created_at,
   batch: r.batch || '', // '' (or no such column yet) counts as the current batch
   emailImported: !!r.email_imported, // the name is reserved for that address
+  // What they are good at and care about, written by the person (new database only).
+  skills: r.skills || [], themes: r.themes || [], bio: r.bio || '',
 });
 const memberToRow = (m) => clean({
   name: m.name, gender: m.gender, background: m.background, domain: m.domain,
@@ -106,14 +119,27 @@ const rowToTeam = (r) => ({
   // true: anyone can join. false: people ask first. undefined: a database that
   // doesn't know about asking yet, where everyone joins directly.
   openJoin: r.open_join, openToRequests: r.open_to_requests !== false,
+  // undefined on the old database, which has no stages: the app then shows
+  // "Registered" alone.
+  stage: r.stage, lookingFor: r.looking_for || [], updatedAt: r.updated_at,
 });
 const teamPatchToRow = (p) => clean({
   name: p.name, registered: p.registered, round: p.round, result: p.result,
   locked: p.locked, lead_id: p.leadId, notes: p.notes, open_join: p.openJoin,
+  stage: p.stage, looking_for: p.lookingFor, open_to_requests: p.openToRequests,
 });
 const rowToRequest = (r) => ({
   id: r.id, teamId: r.team_id, memberId: r.member_id, direction: r.direction, message: r.message || '', createdAt: r.created_at,
 });
+const rowToTask = (r) => ({
+  id: r.id, teamId: r.team_id, title: r.title, kind: r.kind || 'task', due: r.due || '',
+  assigneeId: r.assignee_id || '', done: !!r.done, doneAt: r.done_at || '', createdAt: r.created_at, updatedAt: r.updated_at || '',
+});
+const taskToRow = (t) => clean({
+  title: t.title, kind: t.kind, due: t.due === '' ? null : t.due,
+  assignee_id: t.assigneeId === '' ? null : t.assigneeId, done: t.done,
+});
+const rowToLink = (r) => ({ id: r.id, teamId: r.team_id, label: r.label, url: r.url, createdAt: r.created_at });
 
 const compToRow = (c) => clean({
   name: c.name, organizer: c.organizer, description: c.description,
@@ -161,7 +187,9 @@ const demo = {
     const existing = LS.read('ct2_comps', null);
     if (existing) {
       return existing.map((c) => ({
-        ...c, teams: Object.fromEntries(Object.entries(c.teams || {}).map(([id, t]) => [id, { openJoin: false, createdBy: '', ...t }])),
+        ...c, teams: Object.fromEntries(Object.entries(c.teams || {}).map(([id, t]) => [id, {
+          openJoin: false, createdBy: '', stage: t.registered ? 'registered' : 'forming', lookingFor: [], openToRequests: true, ...t,
+        }])),
       }));
     }
     const seeded = seedCompetitions.map(({ id, ...c }) => ({
@@ -306,6 +334,8 @@ async function loadRequests() {
     if (rows) cache.requests = new Map(rows.map((r) => [r.id, r]));
   } finally { release(); }
 }
+let requestsTimer = null;
+const requestsSoon = () => { clearTimeout(requestsTimer); requestsTimer = setTimeout(() => loadRequests().catch(() => {}), 600); };
 
 async function refetchAll(signal) {
   hold();
@@ -339,16 +369,34 @@ async function refetchAll(signal) {
   }
 }
 
+const teamsMissing = new Set(); // competitions back from the archive whose teams are not loaded yet
 const tableHandlers = {
   members: (e) => applyRow(cache.members, e, (r) => r.id),
   competitions: (e) => {
     // live cache holds only non-archived comps
-    if (e.eventType === 'DELETE') cache.comps.delete(e.old.id);
-    else if (e.new.archived) cache.comps.delete(e.new.id);
-    else cache.comps.set(e.new.id, e.new);
+    if (e.eventType === 'DELETE') { cache.comps.delete(e.old.id); return; }
+    if (isStale(cache.comps.get(e.new.id), e)) return;
+    if (e.new.archived) { cache.comps.delete(e.new.id); return; }
+    // Back from the archive: its teams were never loaded.
+    const back = e.eventType === 'UPDATE' && !e.local && !cache.comps.has(e.new.id);
+    cache.comps.set(e.new.id, e.new);
+    if (back) {
+      // Everyone gets it at once, so spread the reloads out; whoever opens
+      // the page first loads it straight away (loadTeamsIfMissing).
+      teamsMissing.add(e.new.id);
+      setTimeout(() => { if (teamsMissing.has(e.new.id) && cache.comps.has(e.new.id)) refreshCompetition(e.new.id).catch(() => {}); }, random(300, 4000));
+    }
   },
   teams: (e) => applyRow(cache.teams, e, (r) => r.id),
-  team_members: (e) => applyRow(cache.tm, e, (r) => (r.team_id && r.member_id ? `${r.team_id}|${r.member_id}` : null)),
+  team_members: (e) => {
+    applyRow(cache.tm, e, (r) => (r.team_id && r.member_id ? `${r.team_id}|${r.member_id}` : null));
+    // Someone put me in a team (they accepted my request, or an admin): its
+    // requests are mine to see now.
+    if (e.eventType === 'INSERT' && !e.local) {
+      const uid = cache.members.get(e.new.member_id)?.user_id;
+      if (uid) supabase.auth.getSession().then(({ data }) => { if (data.session?.user?.id === uid) requestsSoon(); }, () => {});
+    }
+  },
   interests: (e) => applyRow(cache.interests, e, (r) => (r.competition_id && r.member_id ? `${r.competition_id}|${r.member_id}` : null)),
   app_config: (e) => { if (e.eventType !== 'DELETE') cache.config = e.new; },
   team_requests: (e) => {
@@ -357,12 +405,36 @@ const tableHandlers = {
   },
 };
 const BOARD_TABLES = ['members', 'competitions', 'teams', 'team_members', 'interests', 'app_config'];
+
+// Change times as one sortable number, to the microsecond: realtime and the
+// API both send '2026-12-18T10:00:00.123456+00:00'.
+const stamp = (s) => {
+  if (!s) return null;
+  const ms = Date.parse(String(s).replace(/\.\d+/, ''));
+  if (Number.isNaN(ms)) return null;
+  const frac = (String(s).match(/\.(\d+)/) || [])[1] || '';
+  return ms * 1000 + Number(frac.slice(0, 6).padEnd(6, '0'));
+};
+// An answer that arrives after a newer version of the same row (the late reply
+// to my own save, after a teammate's change came in live) must not undo it.
+const isStale = (cached, e) => {
+  if (e.eventType !== 'UPDATE' || !cached) return false;
+  const was = stamp(cached.updated_at), now = stamp(e.new?.updated_at);
+  return was !== null && now !== null && now < was;
+};
+// Rows deleted a moment ago, so the late answer to a save can't bring them back.
+const gone = new Map(); // key → when
+const GONE_FOR = 120000;
 function applyRow(map, e, keyOf) {
   if (e.eventType === 'DELETE') {
     const k = keyOf(e.old || {});
-    if (k) map.delete(k);
+    if (k) { map.delete(k); gone.set(k, Date.now()); }
+    if (gone.size > 500) for (const [key, at] of gone) if (Date.now() - at > GONE_FOR) gone.delete(key);
     return;
   }
+  if (e.fresh) gone.delete(keyOf(e.new));
+  else if (e.local && e.new.updated_at && Date.now() - (gone.get(keyOf(e.new)) || 0) < GONE_FOR) return;
+  if (isStale(map.get(keyOf(e.new)), e)) return;
   // A key-changing UPDATE (e.g. merge_members repointing team_members pks)
   // must evict the old key or a ghost row lingers in every client's cache.
   if (e.eventType === 'UPDATE') {
@@ -395,8 +467,9 @@ function handleEvent(table, payload) {
 }
 // Our own saves go through the same door, so the screen is right straight away
 // even when the realtime connection is down. The echo from realtime is harmless.
-const localPut = (table, row) => { if (row) handleEvent(table, { eventType: 'UPDATE', new: row, old: {} }); };
-const localDrop = (table, row) => handleEvent(table, { eventType: 'DELETE', old: row });
+// fresh: a row we just created (it may reuse the id of one deleted a moment ago).
+const localPut = (table, row, fresh = false) => { if (row) handleEvent(table, { eventType: 'UPDATE', new: row, old: {}, local: true, fresh }); };
+const localDrop = (table, row) => handleEvent(table, { eventType: 'DELETE', old: row, local: true });
 
 // ── Loading, with retries ────────────────────────────
 // One load at a time. A failed load tries again by itself after a growing,
@@ -571,13 +644,13 @@ export function subscribeRoster(callback) {
 const currentBatch = () => (isDemoMode() ? demo.config().currentBatch : cache.config?.current_batch) || '';
 async function insertMembers(list) {
   const batch = currentBatch();
-  const rows = list.map((data) => ({ id: genId('mem'), ...memberToRow({ ...data, batch: data.batch || batch }) }));
-  let res = await supabase.from('members').insert(rows).select();
+  const rows = list.map((data) => ({ id: data.id || genId('mem'), ...memberToRow({ ...data, batch: data.batch || batch }) }));
+  let res = await insertOnce('members', rows);
   if (res.error && batch && (res.error.code === 'PGRST204' || /permission denied/i.test(res.error.message))) {
-    res = await supabase.from('members').insert(rows.map(({ batch: _, ...r }) => r)).select();
+    res = await insertOnce('members', rows.map(({ batch: _, ...r }) => r));
   }
   const created = throwIfError(res);
-  created.forEach((row) => localPut('members', row));
+  created.forEach((row) => localPut('members', row, true));
   return created.map(rowToMember);
 }
 
@@ -590,7 +663,7 @@ export async function addMembers(list) {
   if (isDemoMode()) {
     const r = demo.roster();
     const created = list.map((data) => {
-      const id = genId('mem');
+      const id = data.id || genId('mem');
       r[id] = clean({ ...data, batch: data.batch || currentBatch(), createdAt: new Date().toISOString() });
       return { id, ...r[id] };
     });
@@ -799,6 +872,7 @@ export async function refreshCompetition(id) {
       rows.forEach((r) => map.set(keyOf(r), r));
     };
     cache.comps.set(id, comp);
+    teamsMissing.delete(id);
     swap(cache.teams, teams, (r) => r.id);
     swap(cache.tm, tms, (r) => `${r.team_id}|${r.member_id}`);
     swap(cache.interests, ints, (r) => `${r.competition_id}|${r.member_id}`);
@@ -806,24 +880,42 @@ export async function refreshCompetition(id) {
   } finally { release(); }
 }
 
+// The competition page calls this when it opens.
+export const loadTeamsIfMissing = (id) => { if (teamsMissing.has(id)) refreshCompetition(id).catch(() => {}); };
+
 // Live single-comp view for comps outside the live cache (archive deep
 // links): its own filtered realtime channel + refetch per change.
+// Supabase does not send filtered DELETE events (people leaving, teams
+// deleted), so the page also reloads when it comes back into view and every
+// minute while it is on screen.
 export function subscribeCompetition(id, callback, onError = () => {}) {
   if (isDemoMode()) {
     return demo.sub('comps', (all) => callback(all.find((c) => c.id === id) || null), demo.comps);
   }
   let cancelled = false;
-  const refresh = () => {
+  let timer = null;
+  const fetchNow = () => {
     getCompetition(id).then((c) => { if (!cancelled) callback(c); }, (e) => { if (!cancelled) onError(e); });
   };
-  const ch = supabase.channel(`comp-${id}`)
+  const refresh = () => { clearTimeout(timer); timer = setTimeout(fetchNow, 400); }; // one fetch per burst
+  const ch = supabase.channel(`comp-${id}-${++channelNo}`)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'competitions', filter: `id=eq.${id}` }, refresh)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'teams', filter: `competition_id=eq.${id}` }, refresh)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'team_members', filter: `competition_id=eq.${id}` }, refresh)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'interests', filter: `competition_id=eq.${id}` }, refresh)
     .subscribe();
-  refresh();
-  return () => { cancelled = true; supabase.removeChannel(ch); };
+  const onShow = () => { if (!document.hidden) refresh(); };
+  const poll = setInterval(() => { if (!document.hidden) fetchNow(); }, 60000);
+  document.addEventListener('visibilitychange', onShow);
+  window.addEventListener('focus', onShow);
+  fetchNow();
+  return () => {
+    cancelled = true;
+    clearTimeout(timer); clearInterval(poll);
+    document.removeEventListener('visibilitychange', onShow);
+    window.removeEventListener('focus', onShow);
+    supabase.removeChannel(ch);
+  };
 }
 
 // Flatten a comp's teams map into the array shape the pages use.
@@ -854,16 +946,14 @@ export async function reconcileSeedCompetitions(existing, dismissedSeedKeys = []
   } catch { /* opportunistic */ }
 }
 
-export async function addCompetition(data) {
+export async function addCompetition(data, id = genId('comp')) {
   if (isDemoMode()) {
-    const comp = { ...clean(data), id: genId('comp'), archived: false, teams: {}, interestedIds: [], createdAt: new Date().toISOString() };
-    demo.saveComps([comp, ...demo.comps()]);
+    const comp = { ...clean(data), id, archived: false, teams: {}, interestedIds: [], createdAt: new Date().toISOString() };
+    demo.saveComps([comp, ...demo.comps().filter((c) => c.id !== id)]);
     return comp;
   }
-  const id = genId('comp');
-  const row = throwIfError(await supabase.from('competitions')
-    .insert({ id, ...compToRow({ ...data, archived: false }) }).select().single());
-  localPut('competitions', row);
+  const row = mustSave(throwIfError(await insertOnce('competitions', [{ id, ...compToRow({ ...data, archived: false }) }])));
+  localPut('competitions', row, true);
   return { ...rowToComp(row) };
 }
 
@@ -901,22 +991,26 @@ export async function setInterest(compId, memberId, interested) {
 }
 
 // ── Teams ────────────────────────────────────────────
-export async function addTeam(compId, data) {
-  const tid = genId('team');
+export async function addTeam(compId, data, tid = genId('team')) {
   if (isDemoMode()) {
-    const team = { memberIds: [], registered: false, round: 0, result: '', locked: false, leadId: '', notes: '', openJoin: false, createdBy: demoUser.uid, ...clean(data), createdAt: new Date().toISOString() };
+    const team = { memberIds: [], registered: false, round: 0, result: '', locked: false, leadId: '', notes: '', openJoin: false, stage: 'forming', lookingFor: [], openToRequests: true, createdBy: demoUser.uid, ...clean(data), createdAt: new Date().toISOString() };
     demo.patchComp(compId, (c) => { c.teams[tid] = team; return c; });
     return { id: tid, competitionId: compId, ...team };
   }
-  const row = throwIfError(await supabase.from('teams')
-    .insert({ id: tid, competition_id: compId, ...teamPatchToRow(data) }).select().single());
-  localPut('teams', row);
+  const row = mustSave(throwIfError(await insertOnce('teams', [{ id: tid, competition_id: compId, ...teamPatchToRow(data) }])));
+  localPut('teams', row, true);
   return { id: row.id, competitionId: compId, ...rowToTeam(row), memberIds: [] };
 }
 
+// The database keeps `registered` in step with the stage. The demo does the same here.
+const inStep = (t) => {
+  if (t.stage === 'forming' && t.registered) return { ...t, stage: 'registered' };
+  if (t.stage && !['forming', 'withdrawn'].includes(t.stage)) return { ...t, registered: true };
+  return t;
+};
 export async function updateTeam(compId, teamId, patch) {
   if (isDemoMode()) {
-    demo.patchComp(compId, (c) => { c.teams[teamId] = { ...c.teams[teamId], ...clean(patch) }; return c; });
+    demo.patchComp(compId, (c) => { c.teams[teamId] = inStep({ ...c.teams[teamId], ...clean(patch) }); return c; });
     return;
   }
   localPut('teams', mustSave(throwIfError(await supabase.from('teams').update(teamPatchToRow(patch)).eq('id', teamId).select())));
@@ -990,6 +1084,12 @@ const refused = (res) => Object.assign(
 // Joining goes straight in when the team is empty or open to anyone. Otherwise
 // you ask, and the team answers.
 export const mustAsk = (team) => team.openJoin === false && !!team.memberIds?.length;
+
+// Not decided yet: should putting someone in your team need their yes? While
+// this is false, adding someone directly works as it always has, with Invite
+// as the main button next to it. Set it to true and students can only invite;
+// admins can still add anyone.
+export const ADDING_NEEDS_A_YES = false;
 
 // Students joining and leaving by themselves. The database acts on the
 // signed-in person's own profile. On a database without these functions, the
@@ -1084,6 +1184,141 @@ export async function mergeMembers(loserId, keeperId) {
   if (isDemoMode()) throw plainError('Merging is not available in demo mode.');
   await rpc('merge_members', { p_loser: loserId, p_keeper: keeperId });
   await load();
+}
+
+// ── Inviting ─────────────────────────────────────────
+// People on a team invite someone; the invited person says yes or no.
+export async function inviteToTeam(compId, teamId, memberId, message = '') {
+  const now = new Date().toISOString();
+  if (isDemoMode()) {
+    const rest = demo.requests().filter((r) => !(r.teamId === teamId && r.memberId === memberId));
+    demo.saveRequests([...rest, { id: genId('req'), compId, teamId, memberId, direction: 'invite', message, createdAt: now }]);
+    return {};
+  }
+  const res = await rpc('invite_to_team', { p_team_id: teamId, p_member_id: memberId, p_message: message });
+  if (!res?.ok) throw Object.assign(refused(res), { id: res?.id });
+  if (res.id && !res.already) localPut('team_requests', { id: res.id, team_id: teamId, member_id: memberId, direction: 'invite', message, status: 'pending', created_at: now });
+  return res;
+}
+
+// ── Your profile ─────────────────────────────────────
+// Skills, themes and one line about you. Only the person linked to the name
+// (and admins) can change them.
+export async function updateProfile(memberId, { skills, themes, bio }) {
+  if (isDemoMode()) { const r = demo.roster(); r[memberId] = { ...r[memberId], ...clean({ skills, themes, bio }) }; demo.saveRoster(r); return; }
+  localPut('members', mustSave(throwIfError(await supabase.from('members')
+    .update(clean({ skills, themes, bio })).eq('id', memberId).select())));
+}
+
+// ── Team space: tasks and links ──────────────────────
+// Only the team and admins can read these. Tasks are live while a team page
+// is open; links are read when it opens.
+const demoList = (key) => LS.read(key, []);
+const taskListeners = new Map(); // teamId → Set(cb)
+const taskStore = new Map(); // teamId → Map(id → task)
+const byDue = (a, b) => (a.done - b.done) || String(a.due || '9999').localeCompare(String(b.due || '9999')) || String(a.createdAt).localeCompare(String(b.createdAt));
+const tellTasks = (teamId) => {
+  const list = [...(taskStore.get(teamId)?.values() || [])].sort(byDue);
+  (taskListeners.get(teamId) || []).forEach((cb) => cb(list));
+};
+const putTask = (task) => {
+  if (!taskStore.has(task.teamId)) return;
+  const was = taskStore.get(task.teamId).get(task.id);
+  if (was?.updatedAt && task.updatedAt && stamp(task.updatedAt) < stamp(was.updatedAt)) return; // an older copy
+  taskStore.get(task.teamId).set(task.id, task);
+  tellTasks(task.teamId);
+};
+const dropTask = (id) => {
+  for (const [teamId, map] of taskStore) if (map.delete(id)) tellTasks(teamId);
+};
+
+export async function fetchTasks(teamIds, { openOnly = false } = {}) {
+  if (!teamIds.length) return [];
+  if (isDemoMode()) return demoList('ct2_tasks').filter((t) => teamIds.includes(t.teamId) && (!openOnly || !t.done));
+  let q = supabase.from('team_tasks').select('*').in('team_id', teamIds);
+  if (openOnly) q = q.eq('done', false);
+  return throwIfError(await q.order('due', { ascending: true, nullsFirst: false }).limit(500)).map(rowToTask);
+}
+
+// The tasks of one team, kept up to date while the page is open.
+export function subscribeTasks(teamId, callback, onError = () => {}) {
+  if (!taskListeners.has(teamId)) taskListeners.set(teamId, new Set());
+  taskListeners.get(teamId).add(callback);
+  let cancelled = false;
+  const fetchNow = () => fetchTasks([teamId]).then((list) => {
+    if (cancelled) return;
+    taskStore.set(teamId, new Map(list.map((t) => [t.id, t])));
+    tellTasks(teamId);
+  }, (e) => { if (!cancelled) onError(e); });
+  let ch = null;
+  let joinedOnce = false; // after a drop, catch up on what was missed
+  if (!isDemoMode()) {
+    // Supabase sends deletes without a filter and with only the id.
+    ch = supabase.channel(`team-tasks-${teamId}-${++channelNo}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'team_tasks', filter: `team_id=eq.${teamId}` }, (p) => putTask(rowToTask(p.new)))
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'team_tasks', filter: `team_id=eq.${teamId}` }, (p) => putTask(rowToTask(p.new)))
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'team_tasks' }, (p) => { if (p.old?.id) dropTask(p.old.id); })
+      .subscribe((state) => { if (state === 'SUBSCRIBED' && joinedOnce) fetchNow(); joinedOnce = true; });
+  }
+  const onShow = () => { if (!document.hidden) fetchNow(); };
+  document.addEventListener('visibilitychange', onShow);
+  fetchNow();
+  return () => {
+    cancelled = true;
+    document.removeEventListener('visibilitychange', onShow);
+    const set = taskListeners.get(teamId);
+    set?.delete(callback);
+    if (!set?.size) { taskListeners.delete(teamId); taskStore.delete(teamId); }
+    if (ch) supabase.removeChannel(ch);
+  };
+}
+
+export async function addTasks(teamId, list) {
+  if (!list.length) return [];
+  if (isDemoMode()) {
+    const now = new Date().toISOString();
+    const made = list.map((t) => ({ id: genId('task'), teamId, kind: 'task', due: '', assigneeId: '', done: false, ...clean(t), createdAt: now }));
+    LS.write('ct2_tasks', [...demoList('ct2_tasks'), ...made]);
+    made.forEach(putTask);
+    return made;
+  }
+  const rows = throwIfError(await supabase.from('team_tasks')
+    .insert(list.map((t) => ({ team_id: teamId, ...taskToRow(t) }))).select()).map(rowToTask);
+  rows.forEach(putTask);
+  return rows;
+}
+export async function updateTask(task, patch) {
+  if (isDemoMode()) {
+    const next = { ...task, ...clean(patch) };
+    LS.write('ct2_tasks', demoList('ct2_tasks').map((t) => (t.id === task.id ? next : t)));
+    putTask(next);
+    return next;
+  }
+  const row = rowToTask(mustSave(throwIfError(await supabase.from('team_tasks').update(taskToRow(patch)).eq('id', task.id).select())));
+  putTask(row);
+  return row;
+}
+export async function deleteTask(task) {
+  if (isDemoMode()) { LS.write('ct2_tasks', demoList('ct2_tasks').filter((t) => t.id !== task.id)); dropTask(task.id); return; }
+  throwIfError(await supabase.from('team_tasks').delete().eq('id', task.id).select('id'));
+  dropTask(task.id);
+}
+
+export async function fetchLinks(teamId) {
+  if (isDemoMode()) return demoList('ct2_links').filter((l) => l.teamId === teamId);
+  return throwIfError(await supabase.from('team_links').select('*').eq('team_id', teamId).order('created_at')).map(rowToLink);
+}
+export async function addLink(teamId, { label, url }) {
+  if (isDemoMode()) {
+    const link = { id: genId('link'), teamId, label, url, createdAt: new Date().toISOString() };
+    LS.write('ct2_links', [...demoList('ct2_links'), link]);
+    return link;
+  }
+  return rowToLink(mustSave(throwIfError(await supabase.from('team_links').insert({ team_id: teamId, label, url }).select())));
+}
+export async function deleteLink(link) {
+  if (isDemoMode()) { LS.write('ct2_links', demoList('ct2_links').filter((l) => l.id !== link.id)); return; }
+  throwIfError(await supabase.from('team_links').delete().eq('id', link.id).select('id'));
 }
 
 // ── Add-by-link (request queue) ──────────────────────

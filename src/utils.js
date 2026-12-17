@@ -27,9 +27,17 @@ export const composition = (members) => {
 // ── Deadlines ────────────────────────────────────────
 export const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
 
+// 'YYYY-MM-DD' is a day on the calendar, not a moment. new Date() would read
+// it as midnight in London and show the day before anywhere west of it.
+export const parseDay = (s) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || ''));
+  return m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(s);
+};
+
 export const daysUntil = (dateStr) => {
   if (!dateStr) return null;
-  const target = new Date(dateStr); target.setHours(0, 0, 0, 0);
+  const target = parseDay(dateStr); target.setHours(0, 0, 0, 0);
+  if (Number.isNaN(target.getTime())) return null;
   return Math.round((target - startOfToday()) / 86400000);
 };
 
@@ -57,7 +65,7 @@ export const byPriority = (a, b) => {
 };
 
 export const formatDate = (dateStr, opts = { day: 'numeric', month: 'short', year: 'numeric' }) =>
-  dateStr ? new Date(dateStr).toLocaleDateString('en-IN', opts) : 'TBA';
+  dateStr ? parseDay(dateStr).toLocaleDateString('en-IN', opts) : 'TBA';
 
 // ── Timeline / events ────────────────────────────────
 // A competition carries a `timeline` array of milestones:

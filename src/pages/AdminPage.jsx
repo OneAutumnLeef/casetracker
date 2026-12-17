@@ -9,6 +9,8 @@ import {
 } from '../supabase/services';
 import MemberCombobox from '../components/MemberCombobox';
 import Modal from '../components/Modal';
+import AdminAnnouncements from '../components/AdminAnnouncements';
+import WeeklyMessage from '../components/WeeklyMessage';
 import { earlierBatches, safeUrl, sectionLabel } from '../utils';
 
 export default function AdminPage() {
@@ -65,6 +67,8 @@ export default function AdminPage() {
       </div>
 
       <div className="admin-grid">
+        <AdminAnnouncements toast={toast} />
+        <WeeklyMessage />
         <AdminsPanel config={config} user={user} toast={toast} save={save} />
         <FailedLinksPanel />
         <BatchPanel config={config} members={members} allMembers={allMembers} save={save} />
@@ -275,6 +279,7 @@ function AccessPanel({ config, user, allMembers, save }) {
 
 function ClaimsPanel({ claimed, banned, save }) {
   const [search, setSearch] = useState('');
+  const orphans = banned.filter((uid) => !claimed.some((m) => m.uid === uid));
   const shown = claimed.filter((m) => !search || m.name?.toLowerCase().includes(search.toLowerCase())).slice(0, 30);
   return (
     <div className="panel">
@@ -303,6 +308,22 @@ function ClaimsPanel({ claimed, banned, save }) {
         })}
         {shown.length === 0 && <p className="muted sm">{search ? 'Nobody matches.' : 'Nobody has picked their name yet.'}</p>}
       </div>
+      {/* A banned account whose name was unlinked has no row above. */}
+      {orphans.length > 0 && (
+        <>
+          <p className="muted sm">Banned accounts that no longer have a name: {orphans.length}</p>
+          <div className="admin-list">
+            {orphans.map((uid) => (
+              <div key={uid} className="admin-row">
+                <span>Account <em className="muted sm">{uid.slice(0, 8)}…</em></span>
+                <button className="btn btn-secondary slim" onClick={() => confirm('Let this account use the app again?') && save(() => setBanned(uid, false), 'That account can use the app again.')}>
+                  Unban
+                </button>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }

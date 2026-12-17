@@ -1,15 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useAppData } from '../App';
 import { Trophy, Calendar, Award, Users, Search, Layers, AlertCircle, Plus, Star, Heart, Check, Zap, Link2, Archive, UserPlus } from 'lucide-react';
 import { queueUnstopRequest, queueLinkRequest, fetchArchivedCompetitions, teamsArray, errorText } from '../supabase/services';
 import Modal from '../components/Modal';
+import AnnouncementBanner from '../components/AnnouncementBanner';
 import { deadlineInfo, formatDate, isOver, isFlagship, registrationClosed, byPriority } from '../utils';
 
 const PAGE = 24; // cards per "Show more"
 const STATUS_FILTERS = ['all', 'upcoming', 'open', 'ongoing', 'completed'];
 
-export default function Dashboard({ onAdd }) {
+// The list of every competition: /competitions, and the landing page for
+// anyone whose name is not linked yet.
+export default function Dashboard({ onAdd, landing = false }) {
   const { competitions, allTeams, requests, members, loading, viewMember } = useAppData();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
@@ -22,7 +25,6 @@ export default function Dashboard({ onAdd }) {
   const [flash, setFlash] = useState('');
   const [archive, setArchive] = useState(null); // null = not loaded yet
   const [archiveBusy, setArchiveBusy] = useState(false);
-  const navigate = useNavigate();
 
   const toast = (msg) => { setFlash(msg); setTimeout(() => setFlash(''), 4500); };
 
@@ -44,7 +46,8 @@ export default function Dashboard({ onAdd }) {
     () => {
       const tags = new Set(competitions.flatMap((c) => c.tags || []));
       const flag = tags.delete('Flagship') ? ['Flagship'] : [];
-      return ['all', ...flag, ...Array.from(tags).sort()];
+      const job = tags.delete('PPI/PPO') ? ['PPI/PPO'] : []; // next to Flagship
+      return ['all', ...flag, ...job, ...Array.from(tags).sort()];
     },
     [competitions],
   );
@@ -121,8 +124,9 @@ export default function Dashboard({ onAdd }) {
 
   return (
     <div className="animate-fade-up">
+      <AnnouncementBanner />
       <div className="page-header">
-        <h1 className="hero-title">Overview.</h1>
+        <h1 className="hero-title">{landing ? 'Overview.' : 'Competitions.'}</h1>
         <p>Every case competition, every team, one place. Pick a competition to build or join a team.</p>
       </div>
 
@@ -145,18 +149,18 @@ export default function Dashboard({ onAdd }) {
           <div className="attention-head"><Zap size={16} /> Needs your attention</div>
           <div className="attention-list">
             {waiting.map(({ t, n }) => (
-              <div key={t.id} className="attention-row" onClick={() => navigate(`/competition/${t.competitionId}`)}>
+              <Link key={t.id} to={`/competition/${t.competitionId}`} className="attention-row">
                 <span className="deadline-tag soon"><UserPlus size={12} /> {n} to answer</span>
                 <span className="attention-name">{t.name}</span>
                 <span className="attention-todo">{n === 1 ? 'Wants to join' : 'Want to join'}</span>
-              </div>
+              </Link>
             ))}
             {attention.map(({ c, st, dl }) => (
-              <div key={c.id} className="attention-row" onClick={() => navigate(`/competition/${c.id}`)}>
+              <Link key={c.id} to={`/competition/${c.id}`} className="attention-row">
                 <span className={`deadline-tag ${dl.tone}`}><Calendar size={12} /> {dl.label}</span>
                 <span className="attention-name">{c.name}</span>
                 <span className="attention-todo">{!st.team ? 'No team yet' : 'Not registered'}</span>
-              </div>
+              </Link>
             ))}
           </div>
         </div>
@@ -229,7 +233,7 @@ export default function Dashboard({ onAdd }) {
             const st = statusFor(c);
             const interestedCount = c.interestedIds?.length || 0;
             return (
-              <article key={c.id} className="comp-card" onClick={() => navigate(`/competition/${c.id}`)}>
+              <Link key={c.id} to={`/competition/${c.id}`} className="comp-card">
                 <div className="comp-img-wrapper">
                   {c.imageUrl
                     ? <img className="comp-img" src={c.imageUrl} alt={c.name} loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
@@ -273,7 +277,7 @@ export default function Dashboard({ onAdd }) {
                     </span>
                   </div>
                 </div>
-              </article>
+              </Link>
             );
           })}
         </div>

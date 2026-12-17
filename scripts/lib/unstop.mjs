@@ -111,6 +111,13 @@ export const tagsFromTitle = (title) => {
   return tags.length ? tags.slice(0, 4) : ['Strategy'];
 };
 
+// A win that can bring a pre-placement interview or offer. Unstop marks it per
+// prize, as 0 or 1: prizes[].pre_placement_internship / pre_placement_opportunity
+// (checked against the public listing, December 2026).
+export const JOB_TAG = 'PPI/PPO';
+export const offersJob = (raw) => (Array.isArray(raw?.prizes) ? raw.prizes : [])
+  .some((p) => Number(p?.pre_placement_internship) > 0 || Number(p?.pre_placement_opportunity) > 0);
+
 // The last date that matters: the competition's end if known, else its deadline.
 // (Registration often closes months before a competition finishes.)
 export const endDateOf = (row) => [row.deadline, ...(row.timeline || []).map((e) => e.date)].filter(Boolean).sort().pop() || null;
@@ -158,7 +165,7 @@ export function normalizeToRow(raw) {
     prize: total > 0 ? `₹${total.toLocaleString('en-IN')}` : '',
     reg_fee: fee > 0 ? `₹${fee.toLocaleString('en-IN')}` : 'Free',
     eligibility: Array.isArray(raw.filters) ? raw.filters.map((f) => f?.name).filter(Boolean).join(', ') : '',
-    tags: classify(raw)?.tags ?? tagsFromTitle(raw.title),
+    tags: [...(classify(raw)?.tags ?? tagsFromTitle(raw.title)), ...(offersJob(raw) ? [JOB_TAG] : [])],
     is_individual: max === 1,
     unconfirmed: false,
     archived: false,
@@ -191,6 +198,23 @@ export async function fetchDedupeCandidates(supa, row) {
   return [...byId.data, ...byName.data];
 }
 
+// Competitions whose tags a person has changed (the audit log keeps 180 days;
+// the sync's own changes are not logged). Empty when there is no audit log yet.
+export async function fetchHandTagged(supa) {
+  const ids = new Set();
+  try {
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await supa.from('audit_log').select('id, row_id')
+        .eq('table_name', 'competitions').not('actor', 'is', null).contains('changed', ['tags'])
+        .order('id').range(from, from + 999);
+      if (error) throw error;
+      data.forEach((r) => ids.add(r.row_id));
+      if (data.length < 1000) break;
+    }
+  } catch (e) { console.log(`tag edits not checked: ${e?.message || e}`); }
+  return ids;
+}
+
 // Index of already-tracked comps (seeded / manual / synced) for dedupe.
 export function indexExisting(rows) {
   const byId = new Map();
@@ -210,7 +234,7 @@ export const findExisting = (index, unstopId, name) =>
 
 // Diff-aware volatile patch: null when nothing changed — keeps the bot from
 // broadcasting no-op realtime events to every connected client.
-function updatePatch(row, existing) {
+function updatePatch(row, existing, handTagged) {
   const patch = {};
   for (const f of VOLATILE) {
     if (row[f] === '' || row[f] == null) continue;
@@ -224,7 +248,13 @@ function updatePatch(row, existing) {
       : [...row.timeline.filter((e) => e.type === 'deadline'), ...existing.timeline.filter((e) => !e.date), ...row.timeline.filter((e) => e.type !== 'deadline')];
     if (dated(keepRounds) !== dated(existing.timeline)) patch.timeline = keepRounds;
   }
-  if (existing.tags && row.tags.includes('Flagship') && !existing.tags.includes('Flagship')) patch.tags = ['Flagship', ...existing.tags].slice(0, 5);
+  // Tags are people's too. The sync only adds Flagship (in front) and PPI/PPO (at
+  // the end), never drops or reorders one, and once a person has edited a
+  // competition's tags it leaves them alone, so a tag someone removed stays removed.
+  if (existing.tags && !handTagged?.has(existing.id)) {
+    const add = ['Flagship', JOB_TAG].filter((t) => row.tags.includes(t) && !existing.tags.includes(t));
+    if (add.length) patch.tags = [...add.filter((t) => t === 'Flagship'), ...existing.tags, ...add.filter((t) => t !== 'Flagship')];
+  }
   if (!existing.unstop_id) patch.unstop_id = row.unstop_id;
   if (existing.source !== 'unstop') patch.source = 'unstop';
   // Reopened comp that was archived away: pull it back into the live set.
@@ -241,7 +271,7 @@ function updatePatch(row, existing) {
 export async function upsertComp(supa, index, row) {
   const existing = findExisting(index, row.unstop_id, row.name);
   if (existing) {
-    const patch = updatePatch(row, existing);
+    const patch = updatePatch(row, existing, index.handTagged);
     if (!patch) return { action: 'unchanged', id: existing.id, name: existing.name || row.name };
     const { error } = await supa.from('competitions').update(patch).eq('id', existing.id);
     if (error) throw new Error(error.message);

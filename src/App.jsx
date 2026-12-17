@@ -1,8 +1,8 @@
-import { useState, useEffect, useMemo, useRef, createContext, useContext } from 'react';
+import { useState, useEffect, useMemo, useRef, createContext, useContext, lazy, Suspense } from 'react';
 import { Routes, Route, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   subscribeRoster, subscribeCompetitions, subscribeConfig, subscribeRequests, subscribeStatus, retryLoad, networkBack,
-  reconcileSeedCompetitions, allTeamsOf, claimProfile, isDemoMode, demoUser, isAdminUser, APP_VERSION,
+  reconcileSeedCompetitions, allTeamsOf, claimProfile, isDemoMode, demoUser, isAdminUser, APP_VERSION, errorText,
 } from './supabase/services';
 import { subscribeAuth, takeReturnPath, emailAllowed, signOutUser, ALLOWED_EMAIL_DOMAIN } from './supabase/auth';
 import { inBatch } from './utils';
@@ -10,6 +10,11 @@ import { Menu, X, WifiOff, ShieldAlert, HardDrive, RefreshCw, CloudOff } from 'l
 import Dashboard from './pages/Dashboard';
 import MembersPage from './pages/MembersPage';
 import CompetitionPage from './pages/CompetitionPage';
+import MySeason from './pages/MySeason';
+import TeamPage from './pages/TeamPage';
+// Loaded when opened: they carry the season map.
+const PlaybookPage = lazy(() => import('./pages/PlaybookPage'));
+const SeasonPage = lazy(() => import('./pages/SeasonPage'));
 import MemberProfile from './pages/MemberProfile';
 import CalendarPage from './pages/CalendarPage';
 import Instructions from './pages/Instructions';
@@ -22,11 +27,17 @@ import AccountMenu from './components/AccountMenu';
 export const AppContext = createContext();
 export const useAppData = () => useContext(AppContext);
 
-const NAV = [
-  { to: '/', label: 'Overview', end: true },
+// With a linked name on the new database, "/" is My season and the list of
+// competitions moves to /competitions. Everyone else lands on the list.
+const navFor = (season, upgraded) => [
+  ...(season
+    ? [{ to: '/', label: 'My season', end: true }, { to: '/competitions', label: 'Competitions' }]
+    : [{ to: '/', label: 'Overview', end: true }]),
   { to: '/calendar', label: 'Calendar' },
   { to: '/members', label: 'Community' },
   { to: '/help', label: 'Help' },
+  // The season calendar is a link on the Playbook page, to keep the menu short.
+  ...(upgraded ? [{ to: '/playbook', label: 'Playbook' }] : []),
 ];
 
 export default function App() {
@@ -188,9 +199,7 @@ export default function App() {
             You signed in as <strong>{user.email}</strong>. CaseTracker only works with your institute
             account, the one that ends in <strong>@{ALLOWED_EMAIL_DOMAIN}</strong>.
           </p>
-          <button className="btn btn-primary auth-btn" onClick={() => signOutUser()}>
-            Sign out and use that one
-          </button>
+          <SignOutButton />
         </div>
       </div>
     );
@@ -221,6 +230,11 @@ export default function App() {
   }
 
   const banner = bannerFor({ status, online, loading, slow });
+  const season = !!config?.upgraded && !!me;
+  const NAV = navFor(season, !!config?.upgraded);
+  const home = loading
+    ? <div className="animate-fade-up"><div className="season-block skeleton" style={{ height: 180 }} /><div className="season-block skeleton" style={{ height: 120 }} /></div>
+    : season ? <MySeason /> : <Dashboard landing onAdd={() => setShowAdd(true)} />;
 
   return (
     <AppContext.Provider value={{
@@ -293,7 +307,12 @@ export default function App() {
             status.problem !== 'blocked' && <LoadFailed busy={status.busy} onRetry={retryLoad} />
           ) : (
             <Routes>
-              <Route path="/" element={<Dashboard onAdd={() => setShowAdd(true)} />} />
+              <Route path="/" element={home} />
+              <Route path="/competitions" element={<Dashboard onAdd={() => setShowAdd(true)} />} />
+              <Route path="/team/:id" element={<TeamPage />} />
+              <Route path="/playbook" element={<Suspense fallback={null}><PlaybookPage /></Suspense>} />
+              <Route path="/playbook/:key" element={<Suspense fallback={null}><PlaybookPage /></Suspense>} />
+              <Route path="/season" element={<Suspense fallback={null}><SeasonPage /></Suspense>} />
               <Route path="/calendar" element={<CalendarPage />} />
               <Route path="/members" element={<MembersPage />} />
               <Route path="/competition/:id" element={<CompetitionPage />} />
@@ -308,6 +327,23 @@ export default function App() {
       {showAdd && <CompetitionFormModal onClose={() => setShowAdd(false)} />}
       {showClaim && <ClaimProfileModal onClose={() => setShowClaim(false)} />}
     </AppContext.Provider>
+  );
+}
+
+function SignOutButton() {
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    setBusy(true);
+    setError('');
+    try { await signOutUser(); } catch (e) { setError(errorText(e, 'You are still signed in. Please try again.')); }
+    setBusy(false);
+  };
+  return (
+    <>
+      <button className="btn btn-primary auth-btn" onClick={go} disabled={busy}>{busy ? 'Signing out…' : 'Sign out and use that one'}</button>
+      {error && <p className="form-error" role="alert">{error}</p>}
+    </>
   );
 }
 

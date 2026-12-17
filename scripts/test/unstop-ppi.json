@@ -1,0 +1,199 @@
+[
+ {
+  "ppi": true,
+  "raw": {
+   "id": 1819181,
+   "title": "Hero Campus Challenge Season 11 | B-Track",
+   "type": "competitions",
+   "subtype": "case_competition",
+   "public_url": "competitions/crp-hero-campus-challenge-season-11-b-track-hero-campus-challenge-season-11-hero-motocorp-limited-1819181",
+   "registerCount": 866,
+   "end_date": "2027-03-05T18:00:26+05:30",
+   "organisation": {
+    "name": "Hero MotoCorp Limited",
+    "tier": 1
+   },
+   "regnRequirements": {
+    "end_regn_dt": "2027-01-26T23:59:05+05:30",
+    "min_team_size": 1,
+    "max_team_size": 3
+   },
+   "filters": [
+    {
+     "name": "Postgraduate"
+    },
+    {
+     "name": "Management"
+    }
+   ],
+   "workfunction": [
+    {
+     "name": "Strategy & Planning"
+    },
+    {
+     "name": "Quizzes & Treasure Hunt"
+    }
+   ],
+   "prizes": [
+    {
+     "rank": "Hero MotoCorp Vida VX2 or Xtreme 160R",
+     "cash": 1500000,
+     "pre_placement_internship": 0,
+     "pre_placement_opportunity": 0
+    },
+    {
+     "rank": "Winners",
+     "cash": 250000,
+     "pre_placement_internship": 1,
+     "pre_placement_opportunity": 0
+    },
+    {
+     "rank": "B-Track 1st Runners Up",
+     "cash": 150000,
+     "pre_placement_internship": 1,
+     "pre_placement_opportunity": 0
+    },
+    {
+     "rank": "B-Track 2nd Runners Up",
+     "cash": 100000,
+     "pre_placement_internship": 1,
+     "pre_placement_opportunity": 0
+    },
+    {
+     "rank": "National Finalists",
+     "cash": null,
+     "pre_placement_internship": 1,
+     "pre_placement_opportunity": 0
+    },
+    {
+     "rank": "Participation Certificate - Celebrating success at every stage",
+     "cash": null,
+     "pre_placement_internship": 0,
+     "pre_placement_opportunity": 0
+    },
+    {
+     "rank": "Campus Award",
+     "cash": null,
+     "pre_placement_internship": 0,
+     "pre_placement_opportunity": 0
+    },
+    {
+     "rank": "HCC Referral Leaderboard Winners",
+     "cash": null,
+     "pre_placement_internship": 0,
+     "pre_placement_opportunity": 0
+    },
+    {
+     "rank": "Think Like a Hero: Create. Reimagine. Inspire.",
+     "cash": null,
+     "pre_placement_internship": 0,
+     "pre_placement_opportunity": 0
+    }
+   ]
+  }
+ },
+ {
+  "ppi": false,
+  "raw": {
+   "id": 1868699,
+   "title": "The Next Mile Challenge",
+   "type": "competitions",
+   "subtype": "case_competition",
+   "public_url": "competitions/the-next-mile-challenge-e-cell-iit-madras-x-iitm-fedex-smart-center-1868699",
+   "registerCount": 24,
+   "end_date": "2027-02-07T17:00:00+05:30",
+   "organisation": {
+    "name": "E Cell IIT Madras X IITM FedEx SMART Center",
+    "tier": null
+   },
+   "regnRequirements": {
+    "end_regn_dt": "2026-12-31T23:59:00+05:30",
+    "min_team_size": 1,
+    "max_team_size": 4
+   },
+   "filters": [
+    {
+     "name": "Engineering Students"
+    },
+    {
+     "name": "Postgraduate"
+    },
+    {
+     "name": "Undergraduate"
+    },
+    {
+     "name": "Management"
+    }
+   ],
+   "workfunction": [
+    {
+     "name": "Quizzes & Treasure Hunt"
+    }
+   ],
+   "prizes": [
+    {
+     "rank": "1st Position",
+     "cash": 50000,
+     "pre_placement_internship": 0,
+     "pre_placement_opportunity": 0
+    },
+    {
+     "rank": "2nd Position",
+     "cash": 30000,
+     "pre_placement_internship": 0,
+     "pre_placement_opportunity": 0
+    },
+    {
+     "rank": "3rd Position",
+     "cash": 20000,
+     "pre_placement_internship": 0,
+     "pre_placement_opportunity": 0
+    }
+   ]
+  }
+ },
+ {
+  "ppi": false,
+  "raw": {
+   "id": 1868695,
+   "title": "Chakravyuh 2.0",
+   "type": "competitions",
+   "subtype": "case_competition",
+   "public_url": "competitions/chakravyuh-20-lal-bahadur-shastri-institute-of-management-1868695",
+   "registerCount": 23,
+   "end_date": "2027-01-18T23:59:00+05:30",
+   "organisation": {
+    "name": "Lal Bahadur Shastri Institute of Management",
+    "tier": 2
+   },
+   "regnRequirements": {
+    "end_regn_dt": "2027-01-18T23:59:00+05:30",
+    "min_team_size": 3,
+    "max_team_size": 3
+   },
+   "filters": [
+    {
+     "name": "Engineering Students"
+    },
+    {
+     "name": "Postgraduate"
+    },
+    {
+     "name": "Undergraduate"
+    },
+    {
+     "name": "Management"
+    },
+    {
+     "name": "Arts, Commerce, Sciences & Others"
+    }
+   ],
+   "workfunction": [
+    {
+     "name": "Management Consulting"
+    }
+   ],
+   "prizes": []
+  }
+ }
+]
