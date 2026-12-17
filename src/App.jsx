@@ -207,7 +207,7 @@ export default function App() {
             </nav>
           </div>
           <div className="nav-right">
-            <button className="btn btn-primary" onClick={() => setShowAdd(true)}>New competition</button>
+            <button className="btn btn-primary" onClick={() => setShowAdd(true)}><span className="wide-only">New competition</span><span className="narrow-only">+ Add</span></button>
             <AccountMenu onClaim={() => setShowClaim(true)} />
             <button className="btn-icon mobile-only" onClick={() => setMobileOpen((o) => !o)} aria-label="Menu">
               {mobileOpen ? <X size={20} /> : <Menu size={20} />}

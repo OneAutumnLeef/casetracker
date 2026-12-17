@@ -1,11 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAppData } from '../App';
 import { Trophy, Calendar, Award, Users, Search, Layers, AlertCircle, Plus, Star, Heart, Check, Zap, Link2, Archive } from 'lucide-react';
 import { queueUnstopRequest, queueLinkRequest, fetchArchivedCompetitions, teamsArray } from '../supabase/services';
 import Modal from '../components/Modal';
-import { deadlineInfo, daysUntil, formatDate } from '../utils';
+import { deadlineInfo, formatDate, isOver, isFlagship, registrationClosed, byPriority } from '../utils';
 
+const PAGE = 24; // cards per "Show more"
 const STATUS_FILTERS = ['all', 'upcoming', 'open', 'ongoing', 'completed'];
 
 export default function Dashboard({ onAdd }) {
@@ -14,6 +15,8 @@ export default function Dashboard({ onAdd }) {
   const [filter, setFilter] = useState('all');
   const [tag, setTag] = useState('all');
   const [forYou, setForYou] = useState(false);
+  const [shown, setShown] = useState(PAGE);
+  useEffect(() => { setShown(PAGE); }, [search, filter, tag, forYou]);
   const [showLinkModal, setShowLinkModal] = useState(false);
   const [showAnyLinkModal, setShowAnyLinkModal] = useState(false);
   const [flash, setFlash] = useState('');
@@ -37,7 +40,11 @@ export default function Dashboard({ onAdd }) {
   }, [competitions, archive, filter]);
 
   const allTags = useMemo(
-    () => ['all', ...Array.from(new Set(competitions.flatMap((c) => c.tags || []))).sort()],
+    () => {
+      const tags = new Set(competitions.flatMap((c) => c.tags || []));
+      const flag = tags.delete('Flagship') ? ['Flagship'] : [];
+      return ['all', ...flag, ...Array.from(tags).sort()];
+    },
     [competitions],
   );
 
@@ -64,9 +71,7 @@ export default function Dashboard({ onAdd }) {
     return { interested: (c.interestedIds || []).includes(viewMember.id), team, registered: !!team?.registered };
   };
 
-  // A comp is "done" if marked completed OR its deadline has passed (live —
-  // so it stays accurate as time passes, regardless of the stored status).
-  const isDone = (c) => c.status === 'completed' || (c.deadline && daysUntil(c.deadline) < 0);
+  const isDone = isOver;
   const completedCount = competitions.filter(isDone).length;
 
   const filtered = visibleComps.filter((c) => {
@@ -78,10 +83,16 @@ export default function Dashboard({ onAdd }) {
     else {
       if (isDone(c)) return false;
       if (filter !== 'all' && c.status !== filter) return false;
+      // Closed to new entries but still running: only worth showing in the
+      // main list to people who are in it. The Ongoing filter shows them all.
+      if (filter === 'all' && !q && registrationClosed(c)) {
+        const st = statusFor(c);
+        if (!st?.team && !st?.interested) return false;
+      }
     }
     if (forYou && viewMember) { const st = statusFor(c); if (!st.interested && !st.team) return false; }
     return true;
-  });
+  }).sort(filter === 'completed' ? (a, b) => (b.deadline || '').localeCompare(a.deadline || '') : byPriority);
 
   const stats = {
     total: competitions.length - completedCount,
@@ -197,7 +208,7 @@ export default function Dashboard({ onAdd }) {
         </div>
       ) : (
         <div className="comp-grid">
-          {filtered.map((c) => {
+          {filtered.slice(0, shown).map((c) => {
             const teams = teamsFor(c);
             const dl = deadlineInfo(c.deadline);
             const st = statusFor(c);
@@ -209,6 +220,7 @@ export default function Dashboard({ onAdd }) {
                     ? <img className="comp-img" src={c.imageUrl} alt={c.name} loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                     : <Trophy size={40} color="var(--text-muted)" />}
                   <span className={`status-pill ${c.status || 'upcoming'}`}>{c.status || 'upcoming'}</span>
+                  {isFlagship(c) && !c.unconfirmed && <span className="status-pill flagship"><Star size={11} /> Flagship</span>}
                   {c.unconfirmed && <span className="status-pill warn"><AlertCircle size={11} /> unconfirmed</span>}
                 </div>
 
@@ -224,9 +236,9 @@ export default function Dashboard({ onAdd }) {
                     </div>
                   )}
 
-                  {(c.tags?.length > 0) && (
+                  {(c.tags || []).some((t) => t !== 'Flagship') && (
                     <div className="tag-row">
-                      {c.tags.map((t) => <span key={t} className="theme-tag">{t}</span>)}
+                      {c.tags.filter((t) => t !== 'Flagship').map((t) => <span key={t} className="theme-tag">{t}</span>)}
                     </div>
                   )}
 
@@ -238,7 +250,7 @@ export default function Dashboard({ onAdd }) {
 
                   <div className="comp-footer">
                     <span className={`deadline-tag ${dl.tone}`}>
-                      <Calendar size={12} /> {c.deadline ? `${formatDate(c.deadline, { day: 'numeric', month: 'short' })} · ${dl.label}` : 'No deadline'}
+                      <Calendar size={12} /> {!c.deadline ? 'No deadline' : registrationClosed(c) ? 'Registration closed' : `${formatDate(c.deadline, { day: 'numeric', month: 'short' })} · ${dl.label}`}
                     </span>
                     <span className="teams-count">
                       {interestedCount > 0 && <span className="interest-count"><Heart size={11} /> {interestedCount}</span>}
@@ -249,6 +261,13 @@ export default function Dashboard({ onAdd }) {
               </article>
             );
           })}
+        </div>
+      )}
+      {!loading && filtered.length > shown && (
+        <div className="show-more">
+          <button className="btn btn-secondary" onClick={() => setShown((n) => n + PAGE)}>
+            Show more ({filtered.length - shown} left)
+          </button>
         </div>
       )}
 

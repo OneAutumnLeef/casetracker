@@ -47,6 +47,13 @@ test('a second run writes nothing', async () => {
   assert.equal((await upsertComp(db, indexExisting([structuredClone(detailed)]), row)).action, 'unchanged');
   assert.equal(db.calls.length, 0);
 });
+test('small count changes are not broadcast, big ones are', async () => {
+  const row = normalizeToRow({ ...marico, registerCount: 1000 });
+  let db = fakeDb(); await upsertComp(db, indexExisting([structuredClone(row)]), { ...row, register_count: 1060, views_count: 9 });
+  assert.equal(db.calls.length, 0);
+  db = fakeDb(); await upsertComp(db, indexExisting([structuredClone(row)]), { ...row, register_count: 1200 });
+  assert.deepEqual(db.calls[0][2], { register_count: 1200 });
+});
 test('old rows get the right deadline, keep round names, and edited timelines are left alone', async () => {
   const row = normalizeToRow(marico);
   const old = { ...row, deadline: '2027-01-25', tags: ['Strategy'], timeline: [{ label: 'Registration / submission deadline', date: '2027-01-25', time: '', type: 'deadline' }, { label: 'Grand Finale', type: 'finale' }] };

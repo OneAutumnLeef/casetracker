@@ -44,6 +44,18 @@ export const deadlineInfo = (dateStr) => {
   return { label: `${d} days left`, tone: 'ok', days: d };
 };
 
+// Over = finished, or registration has closed and nobody marked it as running.
+// Multi-round competitions stay "ongoing" long after registration closes.
+export const isOver = (c) => c.status === 'completed' || (c.status !== 'ongoing' && !!c.deadline && daysUntil(c.deadline) < 0);
+export const registrationClosed = (c) => !!c.deadline && daysUntil(c.deadline) < 0;
+export const isFlagship = (c) => (c.tags || []).includes('Flagship');
+
+// Flagships first, then whatever closes soonest; closed and undated ones last.
+export const byPriority = (a, b) => {
+  const rank = (c) => (registrationClosed(c) ? 2 : isFlagship(c) ? 0 : 1);
+  return rank(a) - rank(b) || (a.deadline || '9999').localeCompare(b.deadline || '9999') || (b.registerCount || 0) - (a.registerCount || 0);
+};
+
 export const formatDate = (dateStr, opts = { day: 'numeric', month: 'short', year: 'numeric' }) =>
   dateStr ? new Date(dateStr).toLocaleDateString('en-IN', opts) : 'TBA';
 

@@ -169,7 +169,10 @@ export function normalizeToRow(raw) {
 }
 
 // ── Dedupe + diff-aware upsert ───────────────────────
-export const VOLATILE = ['deadline', 'status', 'prize', 'register_count', 'views_count'];
+export const VOLATILE = ['deadline', 'status', 'prize'];
+// Counts creep up all day. Each write is pushed to every open tab, so only a
+// real jump (10%, and at least 25) is worth sending on its own.
+const countMoved = (now, before) => now != null && Math.abs(now - (before ?? 0)) >= Math.max(25, (before ?? 0) * 0.1);
 const BOT_LABELS = new Set(['Registration / submission deadline', 'Registration closes', 'Competition ends']);
 const linkId = (link) => String(link || '').match(/unstop\.com\/[^\s?#]*-(\d+)(?:[/?#]|$)/i)?.[1] || null;
 const normName = (s) => String(s || '').trim().toLowerCase();
@@ -226,6 +229,10 @@ function updatePatch(row, existing) {
   if (existing.source !== 'unstop') patch.source = 'unstop';
   // Reopened comp that was archived away: pull it back into the live set.
   if (existing.archived === true && row.deadline && row.deadline >= isoToday()) patch.archived = false;
+  if (Object.keys(patch).length || countMoved(row.register_count, existing.register_count)) {
+    if (row.register_count != null) patch.register_count = row.register_count;
+    if (row.views_count != null) patch.views_count = row.views_count;
+  }
   return Object.keys(patch).length ? patch : null;
 }
 
