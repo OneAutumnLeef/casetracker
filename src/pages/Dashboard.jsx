@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAppData } from '../App';
-import { Trophy, Calendar, Award, Users, Search, Layers, AlertCircle, Plus, Star, Heart, Check, Zap, Link2, Archive } from 'lucide-react';
-import { queueUnstopRequest, queueLinkRequest, fetchArchivedCompetitions, teamsArray } from '../supabase/services';
+import { Trophy, Calendar, Award, Users, Search, Layers, AlertCircle, Plus, Star, Heart, Check, Zap, Link2, Archive, UserPlus } from 'lucide-react';
+import { queueUnstopRequest, queueLinkRequest, fetchArchivedCompetitions, teamsArray, errorText } from '../supabase/services';
 import Modal from '../components/Modal';
 import { deadlineInfo, formatDate, isOver, isFlagship, registrationClosed, byPriority } from '../utils';
 
@@ -10,7 +10,7 @@ const PAGE = 24; // cards per "Show more"
 const STATUS_FILTERS = ['all', 'upcoming', 'open', 'ongoing', 'completed'];
 
 export default function Dashboard({ onAdd }) {
-  const { competitions, allTeams, members, loading, viewMember } = useAppData();
+  const { competitions, allTeams, requests, members, loading, viewMember } = useAppData();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
   const [tag, setTag] = useState('all');
@@ -30,7 +30,8 @@ export default function Dashboard({ onAdd }) {
   // once, only when someone actually opens the Completed tab.
   const loadArchive = async () => {
     setArchiveBusy(true);
-    setArchive(await fetchArchivedCompetitions());
+    try { setArchive(await fetchArchivedCompetitions()); }
+    catch (e) { toast(errorText(e, 'Could not load the older seasons. Please try again.')); }
     setArchiveBusy(false);
   };
   const visibleComps = useMemo(() => {
@@ -111,6 +112,13 @@ export default function Dashboard({ onAdd }) {
       .sort((a, b) => (a.dl.days ?? 99) - (b.dl.days ?? 99))
     : [];
 
+  // People waiting for an answer from one of my teams.
+  const waiting = viewMember
+    ? allTeams.filter((t) => t.memberIds?.includes(viewMember.id))
+      .map((t) => ({ t, n: requests.filter((r) => r.teamId === t.id && r.direction === 'request').length }))
+      .filter(({ n }) => n > 0)
+    : [];
+
   return (
     <div className="animate-fade-up">
       <div className="page-header">
@@ -126,16 +134,23 @@ export default function Dashboard({ onAdd }) {
           { v: stats.teams, l: 'Teams formed' },
         ].map((s, i) => (
           <div key={i} className="stat-cell">
-            <div className="stat-value">{s.v}</div>
+            <div className="stat-value">{loading ? '…' : s.v}</div>
             <div className="stat-label">{s.l}</div>
           </div>
         ))}
       </div>
 
-      {attention.length > 0 && (
+      {attention.length + waiting.length > 0 && (
         <div className="attention">
           <div className="attention-head"><Zap size={16} /> Needs your attention</div>
           <div className="attention-list">
+            {waiting.map(({ t, n }) => (
+              <div key={t.id} className="attention-row" onClick={() => navigate(`/competition/${t.competitionId}`)}>
+                <span className="deadline-tag soon"><UserPlus size={12} /> {n} to answer</span>
+                <span className="attention-name">{t.name}</span>
+                <span className="attention-todo">{n === 1 ? 'Wants to join' : 'Want to join'}</span>
+              </div>
+            ))}
             {attention.map(({ c, st, dl }) => (
               <div key={c.id} className="attention-row" onClick={() => navigate(`/competition/${c.id}`)}>
                 <span className={`deadline-tag ${dl.tone}`}><Calendar size={12} /> {dl.label}</span>
@@ -186,7 +201,7 @@ export default function Dashboard({ onAdd }) {
 
       {filter === 'completed' && (
         <div className="archive-bar">
-          <p className="muted sm">Archive — past &amp; closed competitions, hidden from the main view.</p>
+          <p className="muted sm">Finished and closed competitions. They don’t show in the main list.</p>
           {archive === null && (
             <button className="btn btn-secondary slim" onClick={loadArchive} disabled={archiveBusy}>
               <Archive size={14} /> {archiveBusy ? 'Loading…' : 'Load older seasons'}
@@ -299,12 +314,10 @@ function AddByLinkModal({ competitions, onClose, onDone }) {
     setBusy(true); setError('');
     try {
       await queueUnstopRequest(u);
-      onDone('Requested — it’ll appear at the next auto-sync (usually within an hour).');
+      onDone('Thanks. It should show up within an hour.');
       onClose();
     } catch (e) {
-      setError(e?.message === 'offline'
-        ? 'Can’t reach the shared database right now — try again when online.'
-        : 'Could not queue that link — try again.');
+      setError(errorText(e, 'The link was not sent. Please try again.'));
       setBusy(false);
     }
   };
@@ -313,11 +326,11 @@ function AddByLinkModal({ competitions, onClose, onDone }) {
     <Modal onClose={onClose} title="Add from Unstop link">
       <div className="form-grid">
         <p className="muted sm">
-          Paste any Unstop competition URL — a full link or an <code>unstop.com/o/…</code> short link.
-          The scheduled sync fetches its details (name, prize, team size, deadline) and adds it for everyone.
+          Paste the link of any competition on Unstop. Short <code>unstop.com/o/…</code> links work too.
+          Within an hour it is added for everyone, with its name, prize, team size and deadline.
         </p>
         <div className="form-group">
-          <label className="form-label">Unstop URL</label>
+          <label className="form-label">Unstop link</label>
           <input
             className="form-input" placeholder="https://unstop.com/competitions/…" value={url} autoFocus
             onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()}
@@ -328,7 +341,7 @@ function AddByLinkModal({ competitions, onClose, onDone }) {
       <div className="modal-actions">
         <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
         <button className="btn btn-primary" onClick={submit} disabled={busy || !url.trim()}>
-          {busy ? 'Requesting…' : 'Request add'}
+          {busy ? 'Sending…' : 'Add it'}
         </button>
       </div>
     </Modal>
@@ -350,13 +363,13 @@ function AddAnyLinkModal({ competitions, onClose, onDone }) {
     if (!u || busy) return;
     let host;
     try { host = new URL(u).hostname.replace(/^www\./i, '').toLowerCase(); }
-    catch { setError('That doesn’t look like a valid URL — include https://'); return; }
+    catch { setError('That doesn’t look like a link. It should start with https://'); return; }
     if (/(^|\.)unstop\.com$/.test(host)) {
-      setError('That’s an Unstop link — use “Add by link” instead.');
+      setError('That’s an Unstop link. Use “Add by link” instead.');
       return;
     }
     if (/forms/.test(u) && /(docs\.google\.com|forms\.gle|google\.com)$/.test(host)) {
-      setError('Google Forms have no competition details to read — add it manually via a competition’s Edit form.');
+      setError('A Google Form has no details we can read. Use “New competition” and type them in.');
       return;
     }
     // Cheap client-side dup check against the links already loaded.
@@ -368,12 +381,10 @@ function AddAnyLinkModal({ competitions, onClose, onDone }) {
     setBusy(true); setError('');
     try {
       await queueLinkRequest(u);
-      onDone('Requested — it’ll be parsed at the next auto-sync (usually within an hour) and added flagged for review.');
+      onDone('Thanks. It should show up within an hour, marked “unconfirmed”.');
       onClose();
     } catch (e) {
-      setError(e?.message === 'offline'
-        ? 'Can’t reach the shared database right now — try again when online.'
-        : 'Could not queue that link — try again.');
+      setError(errorText(e, 'The link was not sent. Please try again.'));
       setBusy(false);
     }
   };
@@ -383,15 +394,14 @@ function AddAnyLinkModal({ competitions, onClose, onDone }) {
       <div className="form-grid">
         <p className="muted sm">
           Paste a competition page from <strong>any</strong> site (not Unstop, not a Google Form).
-          The scheduled sync fetches it and reads what it can — name, organizer, deadline, prize, team size.
-          It’s added <strong>flagged “unconfirmed”</strong> so you can confirm or fill in details in the edit form.
+          Within an hour we read what we can from it and add it, marked <strong>“unconfirmed”</strong>.
+          Please check the details then, and fix them with Edit competition.
         </p>
         <p className="muted sm">
-          Some sites render entirely in the browser and expose nothing to read server-side — those can’t be
-          auto-parsed and you’ll see an error on the request; add them manually instead.
+          Some sites can’t be read. If yours doesn’t show up, add it with New competition.
         </p>
         <div className="form-group">
-          <label className="form-label">Competition URL</label>
+          <label className="form-label">Competition link</label>
           <input
             className="form-input" placeholder="https://insidekampus.com/competition/…" value={url} autoFocus
             onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()}
@@ -402,7 +412,7 @@ function AddAnyLinkModal({ competitions, onClose, onDone }) {
       <div className="modal-actions">
         <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
         <button className="btn btn-primary" onClick={submit} disabled={busy || !url.trim()}>
-          {busy ? 'Requesting…' : 'Request add'}
+          {busy ? 'Sending…' : 'Add it'}
         </button>
       </div>
     </Modal>

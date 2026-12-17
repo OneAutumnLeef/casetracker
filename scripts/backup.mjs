@@ -13,25 +13,29 @@ import { dirname } from 'node:path';
 import { randomBytes, createCipheriv, scryptSync } from 'node:crypto';
 import { openSupa, fetchAllRows } from './lib/supa.mjs';
 
-const TABLES = ['members', 'competitions', 'teams', 'team_members', 'interests', 'app_config', 'sync_requests'];
-
+// Children before parents: a row added while this runs can then never point at
+// a team or person the backup does not have.
 // Paging needs a TOTAL order — a non-unique order column lets ties shuffle
 // between pages and silently skip/duplicate rows past 1000. Order by full PK.
-const ORDER = {
-  members: ['id'], competitions: ['id'], teams: ['id'],
+const TABLES = {
   team_members: ['team_id', 'member_id'], interests: ['competition_id', 'member_id'],
-  app_config: ['id'], sync_requests: ['id'],
+  team_links: ['id'], team_tasks: ['id'], team_requests: ['id'], playbook_notes: ['id'],
+  teams: ['id'], competitions: ['id'], members: ['id'],
+  announcements: ['id'], app_config: ['id'], sync_requests: ['id'], audit_log: ['at', 'id'],
 };
+// Added by supabase/migrations/2026-12-18_launch-hardening.sql. Until that has
+// been run these do not exist, and the rest must still be backed up.
+const NEWER = new Set(['team_links', 'team_tasks', 'team_requests', 'playbook_notes', 'announcements', 'audit_log']);
 
 const supa = openSupa();
-const dump = { exportedAt: new Date().toISOString(), format: 'supabase-v3', tables: {} };
+const dump = { exportedAt: new Date().toISOString(), format: 'supabase-v4', tables: {} };
 let rowCount = 0;
-for (const t of TABLES) {
-  dump.tables[t] = await fetchAllRows(() => {
-    let q = supa.from(t).select('*');
-    ORDER[t].forEach((c) => { q = q.order(c); });
-    return q;
-  });
+for (const [t, order] of Object.entries(TABLES)) {
+  if (NEWER.has(t)) {
+    const { error } = await supa.from(t).select('*').limit(1);
+    if (error && ['PGRST205', '42P01'].includes(error.code)) { console.log(`  ${t}: not in this database yet, skipped`); continue; }
+  }
+  dump.tables[t] = await fetchAllRows(() => order.reduce((q, c) => q.order(c), supa.from(t).select('*')));
   rowCount += dump.tables[t].length;
 }
 

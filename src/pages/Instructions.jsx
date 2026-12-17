@@ -1,27 +1,31 @@
 const STEPS = [
   {
-    n: '01', title: 'Sign in & claim your name',
-    body: ['Sign in with Google — the workspace is shared by the whole batch, and sign-in is what keeps it to the batch.', 'Claim your roster entry ("This is me") so deadlines, teams and reminders personalize to you. If your section rep imported your email, you\'re linked automatically.', 'Not on the list? Add yourself from the same dialog — but check the spelling variants first to avoid duplicates.'],
+    n: '01', title: 'Sign in and pick your name',
+    body: ['Sign in with your institute Google account, the one ending in @email.iimcal.ac.in. Personal Gmail accounts won’t work.', 'Press "Find my name", pick yourself on the list and confirm. If your email was on the list already, this happens by itself.', 'Not on the list? Search for other spellings first. Then press "I\'m not on the list" to add yourself.'],
   },
   {
     n: '02', title: 'Browse competitions',
-    body: ['The Overview lists every case comp as a tile with photo, prize, rounds, team size and deadline — auto-fed from Unstop twice an hour.', 'Filter by status, theme or search; "Add by link" queues any Unstop URL for the next sync.', 'Old completed comps move to the archive (Completed tab → Load older seasons) so the app stays fast.'],
+    body: ['The Overview shows every case competition with its prize, rounds, team size and deadline. New ones from Unstop are added every hour.', 'Filter by status or theme, or search. Missing one? Paste its link with "Add by link".', 'Old competitions are under Completed. Press "Load older seasons" to see them.'],
   },
   {
-    n: '03', title: 'Signal interest, then build',
-    body: ['Hit "I\'m interested" on any competition — interested people rise to the top of the Free-members pool with a ★.', 'You can also tap the ★ on anyone in the pool to flag a friend who asked you to (everything is attributed to your account).', 'Drag people into teams; each team shows a live mix bar (M/F, Eng/Non-eng, domain) and warns on imbalance or size issues. Filter the pool by section to find your people fast.'],
+    n: '03', title: 'Join a team, or make one',
+    body: ['Open a competition and press "Ask to join" on a team with space. The team says yes or no. Teams that are open to anyone have a Join button instead.', 'No team you like? Press New team. You are the first person in it. Press "Add people" to add friends who agreed, and answer the people who ask to join.', 'You can be in one team per competition, so joining another one moves you. Press Leave team to get out.', 'Is your team complete? Lock it. Then nobody can join or leave until one of you unlocks it.'],
   },
   {
-    n: '04', title: 'Auto-form & shuffle',
-    body: ['Auto-balance fills open teams with a balanced, random mix of interested people.', 'Shuffle reshuffles everyone involved (interested + already teamed) into fresh balanced teams; locked teams are kept.', 'Both are one atomic change — no half-applied shuffles — and are available to admins and whoever added the competition.'],
+    n: '04', title: 'Show you’re interested',
+    body: ['No team yet? Press "I\'m interested" so others see that you are looking.', 'Under "People without a team", interested people come first. Tap the ★ to mark a friend who asked you to.'],
   },
   {
-    n: '05', title: 'Track & personalize',
-    body: ['On each team, mark Registered, step through the rounds, and record the result.', 'The Overview shows a "Needs your attention" panel and a "For you" filter; the Calendar filters to just your competitions with registered / not-registered status.', 'A person\'s profile shows every competition they\'re on or interested in — and flags conflicts.'],
+    n: '05', title: 'Keep track',
+    body: ['On your own team, mark it as Registered, set the round you are in, and write down the result.', 'The Calendar shows every deadline. Switch to "Mine" for the competitions you joined or marked interested.', 'The Overview warns you when someone wants to join your team, or when a deadline is close and you have no team or have not registered.'],
   },
   {
-    n: '06', title: 'Share & export',
-    body: ['Copy a team roster (WhatsApp-ready) or all teams, and Export CSV from the competition sidebar.', 'On the Calendar, hit Export to download an .ics and drop every deadline into Google / Apple Calendar.', 'Install it as an app (Add to Home Screen). Changes sync live for the whole batch over a realtime connection.'],
+    n: '06', title: 'Share and export',
+    body: ['Copy a team, or all teams, and paste it into WhatsApp. Send a competition’s link and it opens right there.', 'On the Calendar, press Export to put the deadlines in Google or Apple Calendar.', 'Add CaseTracker to your phone’s home screen to use it like an app.'],
+  },
+  {
+    n: '07', title: 'For admins',
+    body: ['Admins can drag anyone between teams. Everyone else can do that only with their own team.', 'Auto-balance fills open teams with a mix of interested people. Shuffle puts everyone in new teams. Locked teams stay as they are.'],
   },
 ];
 
@@ -30,7 +34,7 @@ export default function Instructions() {
     <div className="animate-fade-up">
       <div className="page-header">
         <h1 className="hero-title">How it works.</h1>
-        <p>A shared workspace for the whole batch — track case competitions, signal interest, and form balanced teams together.</p>
+        <p>One place for the whole batch to follow case competitions and form teams.</p>
       </div>
       <div className="guide-grid">
         {STEPS.map((s) => (

@@ -1,0 +1,1842 @@
+{
+ "source": "unstop.com past listings",
+ "built": "2026-12-17",
+ "series": [
+  {
+   "key": "tata-consumer",
+   "name": "Grow Beyond Better",
+   "company": "Tata Consumer Products",
+   "usualOpen": "01-01",
+   "usualClose": "01-17",
+   "seasons": [
+    {
+     "year": 2026,
+     "opens": "2026-02-10",
+     "closes": "2026-02-28",
+     "registered": 14265,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-grow-beyond-better-2026-tata-consumer-products-1635704",
+     "team": "3"
+    },
+    {
+     "year": 2024,
+     "opens": "2024-12-27",
+     "closes": "2025-01-16",
+     "registered": 13378,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-grow-beyond-better-2025-tata-consumer-products-1300865",
+     "team": "2-3"
+    },
+    {
+     "year": 2023,
+     "opens": "2023-11-27",
+     "closes": "2023-12-08",
+     "registered": 4280,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-grow-beyond-better-tata-consumer-products-819459",
+     "team": "3"
+    }
+   ]
+  },
+  {
+   "key": "coca-cola-mantra",
+   "name": "The Mantra Challenge",
+   "company": "Coca-Cola",
+   "usualOpen": "05-17",
+   "usualClose": "07-03",
+   "seasons": [
+    {
+     "year": 2026,
+     "opens": "2026-05-20",
+     "closes": "2026-07-10",
+     "registered": 18950,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-the-coca-cola-mantra-challenge-2026-coca-cola-india-and-southwest-asia-1684185",
+     "team": "1"
+    },
+    {
+     "year": 2025,
+     "opens": "2025-05-14",
+     "closes": "2025-06-27",
+     "registered": 16899,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-the-coca-cola-mantra-challenge-2025-coca-cola-india-and-southwest-asia-1476565",
+     "team": "1"
+    }
+   ]
+  },
+  {
+   "key": "nestle-leaders",
+   "name": "Leaders League",
+   "company": "Nestlé",
+   "usualOpen": "05-31",
+   "usualClose": "06-16",
+   "seasons": [
+    {
+     "year": 2026,
+     "opens": "2026-09-01",
+     "closes": "2026-09-14",
+     "registered": 326,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-nestle-leaders-league-circuitx-2026-nestle-1746782",
+     "team": "1"
+    },
+    {
+     "year": 2025,
+     "opens": "2025-05-05",
+     "closes": "2025-05-18",
+     "registered": 8302,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-nestle-leaders-league-genesis-2025-nestle-1474036",
+     "team": "1"
+    },
+    {
+     "year": 2024,
+     "opens": "2024-04-26",
+     "closes": "2024-05-15",
+     "registered": 5148,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-nestle-leaders-league-genesis-nestle-973750",
+     "team": "1"
+    },
+    {
+     "year": 2022,
+     "opens": "2022-09-15",
+     "closes": "2022-09-20",
+     "registered": 345,
+     "tracks": 13,
+     "url": "https://unstop.com/competitions/crp-nestle-leaders-league-2022-iim-kozhikode-nestle-leaders-league-2022-nestle-437133",
+     "team": "1"
+    }
+   ]
+  },
+  {
+   "key": "jnj-imagivators",
+   "name": "Imagivators",
+   "company": "Johnson & Johnson",
+   "usualOpen": "06-30",
+   "usualClose": "07-14",
+   "seasons": [
+    {
+     "year": 2025,
+     "opens": "2025-07-04",
+     "closes": "2025-07-28",
+     "registered": 4053,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-johnson-johnson-imagivators-season-4-johnson-johnson-india-1508721",
+     "team": "1"
+    },
+    {
+     "year": 2024,
+     "opens": "2024-06-27",
+     "closes": "2024-07-07",
+     "registered": 4381,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-johnson-johnson-imagivators-season-3-johnson-johnson-india-1050670",
+     "team": "1"
+    },
+    {
+     "year": 2023,
+     "opens": "2023-06-29",
+     "closes": "2023-07-07",
+     "registered": 2998,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-johnson-johnson-imagivators-season-2-johnson-johnson-india-689579",
+     "team": "1"
+    },
+    {
+     "year": 2022,
+     "opens": "2022-07-11",
+     "closes": "2022-07-16",
+     "registered": 5147,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-johnson-johnson-imagivators-johnson-johnson-india-368720",
+     "team": "1"
+    }
+   ]
+  },
+  {
+   "key": "accenture-strategy",
+   "name": "Strategy Connect",
+   "company": "Accenture",
+   "usualOpen": "07-06",
+   "usualClose": "07-25",
+   "seasons": [
+    {
+     "year": 2025,
+     "opens": "2025-07-16",
+     "closes": "2025-08-10",
+     "registered": 9099,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-accenture-strategy-connect-season-4-accenture-1511156",
+     "team": "2-4"
+    },
+    {
+     "year": 2024,
+     "opens": "2024-06-26",
+     "closes": "2024-07-09",
+     "registered": 8631,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-accenture-strategy-connect-season-3-accenture-1055408",
+     "team": "2-4"
+    }
+   ]
+  },
+  {
+   "key": "godrej-loud",
+   "name": "LOUD",
+   "company": "Godrej Industries",
+   "usualOpen": "07-06",
+   "usualClose": "11-30",
+   "seasons": [
+    {
+     "year": 2023,
+     "opens": "2023-07-06",
+     "closes": "2023-11-30",
+     "registered": 4427,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-godrej-loud-season-12-godrej-industries-697466",
+     "team": "1"
+    }
+   ]
+  },
+  {
+   "key": "airtel-icreate",
+   "name": "iCreate",
+   "company": "Airtel",
+   "usualOpen": "07-07",
+   "usualClose": "07-23",
+   "seasons": [
+    {
+     "year": 2026,
+     "opens": "2026-07-03",
+     "closes": "2026-07-18",
+     "registered": 11898,
+     "tracks": 2,
+     "url": "https://unstop.com/competitions/crp-airtel-icreate-2026-1st-year-b-school-track-airtel-icreate-2026-airtel-1701345",
+     "team": "3"
+    },
+    {
+     "year": 2025,
+     "opens": "2025-07-15",
+     "closes": "2025-08-01",
+     "registered": 5724,
+     "tracks": 2,
+     "url": "https://unstop.com/competitions/crp-airtel-icreate-2025-1st-year-b-school-track-airtel-icreate-2025-airtel-1509281",
+     "team": "3"
+    },
+    {
+     "year": 2024,
+     "opens": "2024-07-02",
+     "closes": "2024-07-20",
+     "registered": 5216,
+     "tracks": 2,
+     "url": "https://unstop.com/competitions/crp-airtel-icreate-2024-1st-year-b-school-track-airtel-icreate-2024-airtel-1055422",
+     "team": "3"
+    }
+   ]
+  },
+  {
+   "key": "tvs-epic",
+   "name": "E.P.I.C.",
+   "company": "TVS Credit",
+   "usualOpen": "07-09",
+   "usualClose": "08-11",
+   "seasons": [
+    {
+     "year": 2026,
+     "opens": "2026-07-12",
+     "closes": "2026-08-19",
+     "registered": 60637,
+     "tracks": 4,
+     "url": "https://unstop.com/competitions/crp-tvs-credit-epic-80-it-challenge-epic-season-8-tvs-credit-1701115",
+     "team": "1-2"
+    },
+    {
+     "year": 2025,
+     "opens": "2025-07-08",
+     "closes": "2025-08-05",
+     "registered": 61648,
+     "tracks": 4,
+     "url": "https://unstop.com/competitions/crp-tvs-credit-epic-70-it-challenge-epic-season-7-tvs-credit-1510621",
+     "team": "1"
+    },
+    {
+     "year": 2024,
+     "opens": "2024-07-08",
+     "closes": "2024-08-10",
+     "registered": 42009,
+     "tracks": 4,
+     "url": "https://unstop.com/competitions/crp-tvs-credit-epic-60-it-challenge-epic-season-6-tvs-credit-1067496",
+     "team": "1"
+    },
+    {
+     "year": 2023,
+     "opens": "2023-07-24",
+     "closes": "2023-08-25",
+     "registered": 51414,
+     "tracks": 4,
+     "url": "https://unstop.com/competitions/crp-tvs-credit-epic-50-it-challenge-epic-season-5-tvs-credit-713600",
+     "team": "1"
+    },
+    {
+     "year": 2022,
+     "opens": "2022-08-10",
+     "closes": "2022-09-10",
+     "registered": 17902,
+     "tracks": 4,
+     "url": "https://unstop.com/competitions/crp-tvs-credit-epic-it-challenge-epic-season-4-tvs-credit-401642",
+     "team": "2-3"
+    }
+   ]
+  },
+  {
+   "key": "flipkart-vidyarthini",
+   "name": "Vidyarthini",
+   "company": "Flipkart",
+   "usualOpen": "07-11",
+   "usualClose": "07-17",
+   "seasons": [
+    {
+     "year": 2024,
+     "opens": "2024-07-10",
+     "closes": "2024-07-17",
+     "registered": 2075,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-vidyarthini-30-women-in-supply-chain-campus-program-flipkart-1067390",
+     "team": "1"
+    },
+    {
+     "year": 2023,
+     "opens": "2023-07-12",
+     "closes": "2023-07-17",
+     "registered": 1636,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-vidyarthini-20-women-in-supply-chain-campus-program-flipkart-700954",
+     "team": "1"
+    }
+   ]
+  },
+  {
+   "key": "accenture-bschool",
+   "name": "B-School Challenge",
+   "company": "Accenture",
+   "usualOpen": "07-11",
+   "usualClose": "07-23",
+   "seasons": [
+    {
+     "year": 2026,
+     "opens": "2026-07-09",
+     "closes": "2026-07-23",
+     "registered": 11299,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-accenture-b-school-challenge-season-10-accenture-1711811",
+     "team": "4"
+    },
+    {
+     "year": 2025,
+     "opens": "2025-07-09",
+     "closes": "2025-07-22",
+     "registered": 11699,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-accenture-b-school-strategy-challenge-season-9-accenture-1511069",
+     "team": "4"
+    },
+    {
+     "year": 2024,
+     "opens": "2024-07-16",
+     "closes": "2024-07-25",
+     "registered": 10972,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-accenture-b-school-strategy-challenge-season-8-accenture-1070711",
+     "team": "4"
+    },
+    {
+     "year": 2023,
+     "opens": "2023-08-01",
+     "closes": "2023-08-08",
+     "registered": 9859,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-accenture-b-school-strategy-challenge-accenture-717338",
+     "team": "4"
+    },
+    {
+     "year": 2022,
+     "opens": "2022-08-13",
+     "closes": "2022-08-25",
+     "registered": 8441,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-accenture-b-school-next-horizon-strategy-challenge-accenture-401624",
+     "team": "4"
+    }
+   ]
+  },
+  {
+   "key": "amex-campus",
+   "name": "Campus Challenge",
+   "company": "American Express",
+   "usualOpen": "07-20",
+   "usualClose": "08-13",
+   "seasons": [
+    {
+     "year": 2026,
+     "opens": "2026-06-23",
+     "closes": "2026-07-08",
+     "registered": 17657,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-strategy-track-the-american-express-campus-challenge-2026-the-american-express-campus-challenge-2026-americ-1688123",
+     "team": "1-3"
+    },
+    {
+     "year": 2024,
+     "opens": "2024-08-02",
+     "closes": "2024-09-01",
+     "registered": 6695,
+     "tracks": 1,
+     "url": "https://unstop.com/competition/strategy-track-the-american-express-campus-challenge-2024-1104328",
+     "team": "1-3"
+    },
+    {
+     "year": 2023,
+     "opens": "2023-08-01",
+     "closes": "2023-08-27",
+     "registered": 5512,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/the-american-express-campus-super-bowl-challenge-2023-717145",
+     "team": "1-3"
+    },
+    {
+     "year": 2022,
+     "opens": "2022-09-19",
+     "closes": "2022-10-10",
+     "registered": 3599,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-the-american-express-campus-super-bowl-american-express-433057",
+     "team": "1-3"
+    }
+   ]
+  },
+  {
+   "key": "colgate-transcend",
+   "name": "Transcend",
+   "company": "Colgate-Palmolive",
+   "usualOpen": "07-25",
+   "usualClose": "08-02",
+   "seasons": [
+    {
+     "year": 2026,
+     "opens": "2026-07-07",
+     "closes": "2026-07-15",
+     "registered": 1625,
+     "tracks": 2,
+     "url": "https://unstop.com/competitions/crp-colgate-transcend-2026-sales-and-marketing-track-colgate-transcend-2026-colgate-palmolive-india-limited-1709953",
+     "team": "3"
+    },
+    {
+     "year": 2025,
+     "opens": "2025-08-06",
+     "closes": "2025-08-11",
+     "registered": 3610,
+     "tracks": 2,
+     "url": "https://unstop.com/competitions/crp-colgate-transcend-2025-sales-and-marketing-track-colgate-transcend-2025-colgate-palmolive-india-limited-1533629",
+     "team": "3"
+    },
+    {
+     "year": 2024,
+     "opens": "2024-08-01",
+     "closes": "2024-08-11",
+     "registered": 15217,
+     "tracks": 2,
+     "url": "https://unstop.com/competitions/crp-commercial-track-colgate-transcend-2024-colgate-transcend-2024-colgate-palmolive-india-limited-1102478",
+     "team": "3"
+    },
+    {
+     "year": 2022,
+     "opens": "2022-11-10",
+     "closes": "2022-11-19",
+     "registered": 8109,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-colgate-transcend-2022-colgate-palmolive-india-limited-492470",
+     "team": "3"
+    }
+   ]
+  },
+  {
+   "key": "asian-paints-cognoscenti",
+   "name": "Cognoscenti",
+   "company": "Asian Paints",
+   "usualOpen": "07-26",
+   "usualClose": "08-11",
+   "seasons": [
+    {
+     "year": 2025,
+     "opens": "2025-07-21",
+     "closes": "2025-08-11",
+     "registered": 9990,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-asian-paints-cognoscenti-2025-asian-paints-1521534",
+     "team": "3"
+    },
+    {
+     "year": 2024,
+     "opens": "2024-07-29",
+     "closes": "2024-08-11",
+     "registered": 10082,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-asian-paints-cognoscenti-2024-asian-paints-1088534",
+     "team": "3"
+    },
+    {
+     "year": 2023,
+     "opens": "2023-07-28",
+     "closes": "2023-08-12",
+     "registered": 9993,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-asian-paints-cognoscenti-2023-asian-paints-716096",
+     "team": "3"
+    },
+    {
+     "year": 2022,
+     "opens": "2022-07-21",
+     "closes": "2022-08-07",
+     "registered": 6128,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-asian-paints-cognoscenti-2022-asian-paints-376517",
+     "team": "2"
+    }
+   ]
+  },
+  {
+   "key": "hul-techtonic",
+   "name": "TechTonic",
+   "company": "Hindustan Unilever",
+   "usualOpen": "07-27",
+   "usualClose": "08-17",
+   "seasons": [
+    {
+     "year": 2026,
+     "opens": "2026-07-22",
+     "closes": "2026-08-21",
+     "registered": 4181,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-hul-techtonic-season-8-hindustan-unilever-limited-hul-1719683",
+     "team": "3"
+    },
+    {
+     "year": 2025,
+     "opens": "2025-07-28",
+     "closes": "2025-08-17",
+     "registered": 3747,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-hul-techtonic-season-7-hindustan-unilever-limited-hul-1525984",
+     "team": "3"
+    },
+    {
+     "year": 2024,
+     "opens": "2024-07-31",
+     "closes": "2024-08-14",
+     "registered": 3557,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-hul-techtonic-season-6-hindustan-unilever-limited-hul-1065403",
+     "team": "3"
+    },
+    {
+     "year": 2023,
+     "opens": "2023-07-12",
+     "closes": "2023-08-20",
+     "registered": 2293,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-hul-techtonic-season-5-hindustan-unilever-limited-hul-717442",
+     "team": "3"
+    },
+    {
+     "year": 2022,
+     "opens": "2022-09-01",
+     "closes": "2022-09-26",
+     "registered": 1418,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-hul-techtonic-season-4-hindustan-unilever-limited-hul-421255",
+     "team": "3"
+    }
+   ]
+  },
+  {
+   "key": "hul-finace",
+   "name": "FinAce",
+   "company": "Hindustan Unilever",
+   "usualOpen": "07-29",
+   "usualClose": "08-14",
+   "seasons": [
+    {
+     "year": 2026,
+     "opens": "2026-07-22",
+     "closes": "2026-08-08",
+     "registered": 5089,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-hul-finace-season-10-hindustan-unilever-limited-hul-1722785",
+     "team": "3"
+    },
+    {
+     "year": 2024,
+     "opens": "2024-07-31",
+     "closes": "2024-08-16",
+     "registered": 3608,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-hul-finace-season-8-hindustan-unilever-limited-hul-1064695",
+     "team": "3"
+    },
+    {
+     "year": 2023,
+     "opens": "2023-08-04",
+     "closes": "2023-08-18",
+     "registered": 2974,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-hul-finace-season-7-hindustan-unilever-limited-hul-713319",
+     "team": "3"
+    },
+    {
+     "year": 2022,
+     "opens": "2022-08-29",
+     "closes": "2022-09-06",
+     "registered": 1440,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-hul-finace-season-6-hindustan-unilever-limited-hul-415776",
+     "team": "3"
+    }
+   ]
+  },
+  {
+   "key": "flipkart-wired",
+   "name": "WiRED",
+   "company": "Flipkart",
+   "usualOpen": "07-29",
+   "usualClose": "08-16",
+   "seasons": [
+    {
+     "year": 2024,
+     "opens": "2024-07-25",
+     "closes": "2024-08-04",
+     "registered": 46728,
+     "tracks": 4,
+     "url": "https://unstop.com/competitions/crp-flipkart-wired-80-business-track-flipkart-wired-80-flipkart-1088343",
+     "team": "1-3"
+    },
+    {
+     "year": 2023,
+     "opens": "2023-07-28",
+     "closes": "2023-08-12",
+     "registered": 29427,
+     "tracks": 4,
+     "url": "https://unstop.com/competitions/crp-flipkart-wired-70-business-track-flipkart-wired-70-flipkart-718219",
+     "team": "1-3"
+    },
+    {
+     "year": 2022,
+     "opens": "2022-08-04",
+     "closes": "2022-08-31",
+     "registered": 35809,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-flipkart-wired-60-flipkart-397963",
+     "team": "3"
+    }
+   ]
+  },
+  {
+   "key": "abinbev-100",
+   "name": "100+ Challenge",
+   "company": "AB InBev",
+   "usualOpen": "08-02",
+   "usualClose": "08-13",
+   "seasons": [
+    {
+     "year": 2024,
+     "opens": "2024-08-14",
+     "closes": "2024-08-27",
+     "registered": 14620,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-abinbev-100-challenge-2024-ab-inbev-1125718",
+     "team": "2-3"
+    },
+    {
+     "year": 2023,
+     "opens": "2023-07-20",
+     "closes": "2023-07-31",
+     "registered": 13334,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-abinbev-100-challenge-abinbev-706630",
+     "team": "2-3"
+    }
+   ]
+  },
+  {
+   "key": "hul-lime",
+   "name": "L.I.M.E.",
+   "company": "Hindustan Unilever",
+   "usualOpen": "08-04",
+   "usualClose": "08-22",
+   "seasons": [
+    {
+     "year": 2025,
+     "opens": "2025-08-22",
+     "closes": "2025-09-15",
+     "registered": 16158,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-hul-lime-season-17-hindustan-unilever-limited-hul-1531679",
+     "team": "3"
+    },
+    {
+     "year": 2023,
+     "opens": "2023-08-02",
+     "closes": "2023-08-18",
+     "registered": 20484,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-hul-lime-season-xv-hindustan-unilever-limited-hul-716038",
+     "team": "3"
+    },
+    {
+     "year": 2022,
+     "opens": "2022-07-20",
+     "closes": "2022-08-01",
+     "registered": 21120,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-hul-lime-season-14-hindustan-unilever-limited-hul-375585",
+     "team": "3"
+    }
+   ]
+  },
+  {
+   "key": "accenture-innovation",
+   "name": "Innovation Challenge",
+   "company": "Accenture",
+   "usualOpen": "08-04",
+   "usualClose": "09-11",
+   "seasons": [
+    {
+     "year": 2026,
+     "opens": "2026-07-24",
+     "closes": "2026-08-16",
+     "registered": 5407,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-accenture-innovation-challenge-2026-accenture-1714566",
+     "team": "1-3"
+    },
+    {
+     "year": 2023,
+     "opens": "2023-07-24",
+     "closes": "2023-09-20",
+     "registered": 183106,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-accenture-innovation-challenge-2023-accenture-710576",
+     "team": "1-4"
+    },
+    {
+     "year": 2022,
+     "opens": "2022-08-25",
+     "closes": "2022-09-26",
+     "registered": 97645,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-accenture-innovation-challenge-2022-accenture-409549",
+     "team": "1-3"
+    }
+   ]
+  },
+  {
+   "key": "asian-paints-canvas",
+   "name": "CANVAS",
+   "company": "Asian Paints",
+   "usualOpen": "08-05",
+   "usualClose": "08-22",
+   "seasons": [
+    {
+     "year": 2026,
+     "opens": "2026-08-07",
+     "closes": "2026-08-21",
+     "registered": 3378,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-asian-paints-canvas-2026-asian-paints-1728253",
+     "team": "3"
+    },
+    {
+     "year": 2025,
+     "opens": "2025-08-04",
+     "closes": "2025-08-22",
+     "registered": 3008,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-asian-paints-canvas-2025-asian-paints-1521608",
+     "team": "3"
+    },
+    {
+     "year": 2024,
+     "opens": "2024-08-05",
+     "closes": "2024-08-23",
+     "registered": 2962,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-asian-paints-canvas-2024-asian-paints-1102474",
+     "team": "3"
+    },
+    {
+     "year": 2023,
+     "opens": "2023-08-07",
+     "closes": "2023-08-18",
+     "registered": 3470,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-asian-paints-canvas-2023-asian-paints-724140",
+     "team": "3"
+    },
+    {
+     "year": 2022,
+     "opens": "2022-08-08",
+     "closes": "2022-08-19",
+     "registered": 5061,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-asian-paints-canvas-2022-asian-paints-378959",
+     "team": "3"
+    }
+   ]
+  },
+  {
+   "key": "marico-otw",
+   "name": "Over The Wall",
+   "company": "Marico",
+   "usualOpen": "08-07",
+   "usualClose": "08-22",
+   "seasons": [
+    {
+     "year": 2026,
+     "opens": "2026-07-29",
+     "closes": "2026-08-13",
+     "registered": 28345,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-marico-over-the-wall-season-14-marico-1727644",
+     "team": "2-3"
+    },
+    {
+     "year": 2025,
+     "opens": "2025-08-06",
+     "closes": "2025-08-17",
+     "registered": 25376,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-marico-over-the-wall-season-13-marico-1531168",
+     "team": "2-3"
+    },
+    {
+     "year": 2024,
+     "opens": "2024-08-16",
+     "closes": "2024-09-06",
+     "registered": 26498,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-over-the-wall-season-12-marico-1100615",
+     "team": "2-3"
+    },
+    {
+     "year": 2023,
+     "opens": "2023-08-21",
+     "closes": "2023-09-04",
+     "registered": 21284,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-over-the-wall-season-11-marico-736412",
+     "team": "2-3"
+    },
+    {
+     "year": 2022,
+     "opens": "2022-09-06",
+     "closes": "2022-09-22",
+     "registered": 12667,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-over-the-wall-season-10-marico-429904",
+     "team": "2-3"
+    }
+   ]
+  },
+  {
+   "key": "asian-paints-chain-reaction",
+   "name": "Chain Reaction",
+   "company": "Asian Paints",
+   "usualOpen": "08-10",
+   "usualClose": "08-20",
+   "seasons": [
+    {
+     "year": 2026,
+     "opens": "2026-08-11",
+     "closes": "2026-08-21",
+     "registered": 1453,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-asian-paints-chain-reaction-2026-asian-paints-1728250",
+     "team": "3"
+    },
+    {
+     "year": 2025,
+     "opens": "2025-08-13",
+     "closes": "2025-08-23",
+     "registered": 1124,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-asian-paints-chain-reaction-2025-asian-paints-1521535",
+     "team": "3"
+    },
+    {
+     "year": 2024,
+     "opens": "2024-08-05",
+     "closes": "2024-08-16",
+     "registered": 1471,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-asian-paints-chain-reaction-2024-asian-paints-1102694",
+     "team": "3"
+    },
+    {
+     "year": 2023,
+     "opens": "2023-08-09",
+     "closes": "2023-08-18",
+     "registered": 1327,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-asian-paints-chain-reaction-2023-asian-paints-722539",
+     "team": "3"
+    },
+    {
+     "year": 2022,
+     "opens": "2022-08-03",
+     "closes": "2022-08-12",
+     "registered": 2681,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-asian-paints-chain-reaction-2022-asian-paints-382249",
+     "team": "3"
+    }
+   ]
+  },
+  {
+   "key": "avendus-banking",
+   "name": "Banking on Her",
+   "company": "Avendus",
+   "usualOpen": "08-10",
+   "usualClose": "08-22",
+   "seasons": [
+    {
+     "year": 2025,
+     "opens": "2025-06-25",
+     "closes": "2025-07-06",
+     "registered": 753,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-banking-on-her-season-2-avendus-capital-private-limited-1507622",
+     "team": "2"
+    },
+    {
+     "year": 2024,
+     "opens": "2024-09-24",
+     "closes": "2024-10-07",
+     "registered": 1040,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-banking-on-her-avendus-capital-private-limited-1168182",
+     "team": "2"
+    }
+   ]
+  },
+  {
+   "key": "tata-imagination",
+   "name": "Tata Imagination Challenge",
+   "company": "Tata Group",
+   "usualOpen": "08-13",
+   "usualClose": "09-16",
+   "seasons": [
+    {
+     "year": 2026,
+     "opens": "2026-08-24",
+     "closes": "2026-09-17",
+     "registered": 285509,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-tata-imagination-challenge-2026-tata-group-1740413",
+     "team": "1"
+    },
+    {
+     "year": 2025,
+     "opens": "2025-08-18",
+     "closes": "2025-09-22",
+     "registered": 304421,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-tata-imagination-challenge-2025-tata-group-1543000",
+     "team": "1"
+    },
+    {
+     "year": 2024,
+     "opens": "2024-07-29",
+     "closes": "2024-09-09",
+     "registered": 312537,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-tata-imagination-challenge-2024-student-track-tata-imagination-challenge-2024-tata-group-1096490",
+     "team": "1"
+    }
+   ]
+  },
+  {
+   "key": "pidilite-bond",
+   "name": "Bond with Pidilite",
+   "company": "Pidilite",
+   "usualOpen": "08-13",
+   "usualClose": "08-25",
+   "seasons": [
+    {
+     "year": 2023,
+     "opens": "2023-08-16",
+     "closes": "2023-08-25",
+     "registered": 10668,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-bond-with-pidilite-2023-pidilite-727878",
+     "team": "3"
+    },
+    {
+     "year": 2022,
+     "opens": "2022-08-09",
+     "closes": "2022-08-25",
+     "registered": 9105,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-bond-with-pidilite-2022-pidilite-399172",
+     "team": "3"
+    }
+   ]
+  },
+  {
+   "key": "tata-crucible",
+   "name": "Tata Crucible Campus Quiz",
+   "company": "Tata Group",
+   "usualOpen": "08-15",
+   "usualClose": "01-02",
+   "seasons": [
+    {
+     "year": 2026,
+     "opens": "2026-10-28",
+     "closes": "2027-01-23",
+     "registered": 256902,
+     "tracks": 1,
+     "url": "https://unstop.com/quiz/crp-tata-crucible-campus-quiz-2026-tata-crucible-quiz-2026-2027-tata-group-1772214",
+     "team": "1"
+    },
+    {
+     "year": 2025,
+     "opens": "2025-08-17",
+     "closes": "2025-11-10",
+     "registered": 907024,
+     "tracks": 1,
+     "url": "https://unstop.com/quiz/crp-tata-crucible-campus-quiz-2025-tata-crucible-campus-quiz-2025-tata-group-1541553",
+     "team": "1"
+    },
+    {
+     "year": 2023,
+     "opens": "2023-05-05",
+     "closes": "2023-06-07",
+     "registered": 133392,
+     "tracks": 1,
+     "url": "https://unstop.com/quiz/crp-tata-crucible-campus-quiz-2023-tata-637872",
+     "team": "1"
+    }
+   ]
+  },
+  {
+   "key": "kenvue-leaders",
+   "name": "Future Leader Identification",
+   "company": "Kenvue",
+   "usualOpen": "08-16",
+   "usualClose": "08-26",
+   "seasons": [
+    {
+     "year": 2026,
+     "opens": "2026-08-14",
+     "closes": "2026-08-23",
+     "registered": 1739,
+     "tracks": 2,
+     "url": "https://unstop.com/quiz/crp-commercial-track-kenvue-future-leader-identification-program-2026-kenvue-future-leader-identification-program-2026--1734630",
+     "team": "1"
+    },
+    {
+     "year": 2025,
+     "opens": "2025-08-25",
+     "closes": "2025-09-08",
+     "registered": 1345,
+     "tracks": 3,
+     "url": "https://unstop.com/quiz/crp-kenvue-future-leader-identification-program-2025-commercial-kenvue-future-leader-identification-program-2025-kenvue-1543738",
+     "team": "1"
+    },
+    {
+     "year": 2023,
+     "opens": "2023-08-08",
+     "closes": "2023-08-15",
+     "registered": 3515,
+     "tracks": 1,
+     "url": "https://unstop.com/quiz/crp-kenvue-future-leader-identification-program-kenvue-718081",
+     "team": "1"
+    }
+   ]
+  },
+  {
+   "key": "idfc-fame",
+   "name": "FAME",
+   "company": "IDFC FIRST Bank",
+   "usualOpen": "08-20",
+   "usualClose": "09-06",
+   "seasons": [
+    {
+     "year": 2026,
+     "opens": "2026-10-05",
+     "closes": "2026-10-23",
+     "registered": 6688,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-fame-60-open-innovation-challenge-idfc-first-bank-1764764",
+     "team": "3"
+    },
+    {
+     "year": 2025,
+     "opens": "2025-08-11",
+     "closes": "2025-08-24",
+     "registered": 6009,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-fame-50-open-innovation-challenge-idfc-first-bank-1528448",
+     "team": "3"
+    },
+    {
+     "year": 2024,
+     "opens": "2024-07-18",
+     "closes": "2024-08-07",
+     "registered": 11847,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-fame-40-open-innovation-challenge-idfc-first-bank-1069342",
+     "team": "3"
+    }
+   ]
+  },
+  {
+   "key": "asian-paints-alchemy",
+   "name": "Alchemy",
+   "company": "Asian Paints",
+   "usualOpen": "08-24",
+   "usualClose": "12-01",
+   "seasons": [
+    {
+     "year": 2026,
+     "opens": "2026-07-02",
+     "closes": "2026-11-25",
+     "registered": 33251,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-asian-paints-alchemy-2026-asian-paints-1704498",
+     "team": "1-2"
+    },
+    {
+     "year": 2025,
+     "opens": "2025-11-10",
+     "closes": "2026-01-13",
+     "registered": 11746,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-asian-paints-alchemy-2025-asian-paints-1582532",
+     "team": "1-2"
+    },
+    {
+     "year": 2024,
+     "opens": "2024-08-13",
+     "closes": "2024-10-27",
+     "registered": 6868,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-asian-paints-alchemy-2024-asian-paints-1117873",
+     "team": "1-2"
+    },
+    {
+     "year": 2023,
+     "opens": "2023-12-08",
+     "closes": "2024-01-28",
+     "registered": 2119,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-asian-paints-alchemy-asian-paints-832665",
+     "team": "1-2"
+    }
+   ]
+  },
+  {
+   "key": "reliance-tup",
+   "name": "The Ultimate Pitch (T.U.P.)",
+   "company": "Reliance Industries",
+   "usualOpen": "08-28",
+   "usualClose": "10-19",
+   "seasons": [
+    {
+     "year": 2026,
+     "opens": "2026-09-01",
+     "closes": "2026-09-25",
+     "registered": 25002,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-reliance-tup-xii-reliance-industries-limited-ril-1743575",
+     "team": "1-4"
+    },
+    {
+     "year": 2025,
+     "opens": "2025-10-15",
+     "closes": "2025-11-21",
+     "registered": 21192,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-reliance-tup-xi-reliance-industries-limited-ril-1566159",
+     "team": "1-4"
+    },
+    {
+     "year": 2024,
+     "opens": "2024-07-04",
+     "closes": "2024-10-12",
+     "registered": 22811,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-reliance-tup-x-reliance-industries-limited-ril-1062327",
+     "team": "1-4"
+    },
+    {
+     "year": 2023,
+     "opens": "2023-11-05",
+     "closes": "2023-12-08",
+     "registered": 19283,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-reliance-tup-90-reliance-industries-limited-ril-814583",
+     "team": "1-4"
+    },
+    {
+     "year": 2022,
+     "opens": "2022-10-31",
+     "closes": "2022-11-29",
+     "registered": 15388,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-reliance-tup-80-reliance-industries-limited-ril-449738",
+     "team": "1-4"
+    }
+   ]
+  },
+  {
+   "key": "mondelez-maestros",
+   "name": "Maestros",
+   "company": "Mondelēz",
+   "usualOpen": "08-28",
+   "usualClose": "11-13",
+   "seasons": [
+    {
+     "year": 2026,
+     "opens": "2026-07-17",
+     "closes": "2026-12-18",
+     "registered": 1358,
+     "tracks": 4,
+     "url": "https://unstop.com/competitions/crp-mondelez-maestros-2026-commercial-track-mondelez-maestros-2026-mondelez-international-1813372",
+     "team": "3"
+    },
+    {
+     "year": 2025,
+     "opens": "2025-08-08",
+     "closes": "2025-08-13",
+     "registered": 667,
+     "tracks": 2,
+     "url": "https://unstop.com/competitions/crp-mondelez-maestros-supply-chain-track-20-2nd-year-mondelez-maestros-supply-chain-track-20-mondelez-internati-1533748",
+     "team": "3"
+    },
+    {
+     "year": 2024,
+     "opens": "2024-11-18",
+     "closes": "2024-12-09",
+     "registered": 10070,
+     "tracks": 2,
+     "url": "https://unstop.com/competitions/crp-mondelez-maestros-2024-commercial-track-mondelez-maestros-2024-mondelez-international-1209961",
+     "team": "1-3"
+    },
+    {
+     "year": 2023,
+     "opens": "2023-10-21",
+     "closes": "2023-11-06",
+     "registered": 11094,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-mondelez-maestros-2023-mondelez-international-797538",
+     "team": "2-3"
+    },
+    {
+     "year": 2022,
+     "opens": "2022-10-10",
+     "closes": "2022-10-23",
+     "registered": 6004,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-mondelez-maestros-2022-mondelez-international-449026",
+     "team": "2-3"
+    }
+   ]
+  },
+  {
+   "key": "asian-paints-conundrum",
+   "name": "The Conundrum",
+   "company": "Asian Paints",
+   "usualOpen": "09-06",
+   "usualClose": "09-17",
+   "seasons": [
+    {
+     "year": 2026,
+     "opens": "2026-08-28",
+     "closes": "2026-09-04",
+     "registered": 248,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-asian-paints-the-conundrum-2026-asian-paints-1728268",
+     "team": "3"
+    },
+    {
+     "year": 2025,
+     "opens": "2025-09-19",
+     "closes": "2025-10-04",
+     "registered": 250,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-asian-paints-the-conundrum-2025-asian-paints-1521611",
+     "team": "3"
+    },
+    {
+     "year": 2024,
+     "opens": "2024-09-03",
+     "closes": "2024-09-13",
+     "registered": 287,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-asian-paints-the-conundrum-2024-asian-paints-1146968",
+     "team": "3"
+    },
+    {
+     "year": 2023,
+     "opens": "2023-08-21",
+     "closes": "2023-09-01",
+     "registered": 302,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-asian-paints-the-conundrum-2023-asian-paints-729966",
+     "team": "3"
+    },
+    {
+     "year": 2022,
+     "opens": "2022-08-20",
+     "closes": "2022-08-30",
+     "registered": 540,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-asian-paints-the-conundrum-2022-asian-paints-398108",
+     "team": "3"
+    }
+   ]
+  },
+  {
+   "key": "ge-thinkaloud",
+   "name": "ThinkAloud",
+   "company": "GE HealthCare",
+   "usualOpen": "09-08",
+   "usualClose": "10-01",
+   "seasons": [
+    {
+     "year": 2026,
+     "opens": "2026-11-18",
+     "closes": "2026-12-20",
+     "registered": 4649,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-ge-healthcare-thinkaloud-2026-ge-healthcare-1805203",
+     "team": "3"
+    },
+    {
+     "year": 2025,
+     "opens": "2025-07-24",
+     "closes": "2025-08-24",
+     "registered": 6065,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/ge-healthcare-thinkaloud-2025-ge-healthcare-1525972",
+     "team": "3"
+    },
+    {
+     "year": 2024,
+     "opens": "2024-08-26",
+     "closes": "2024-09-09",
+     "registered": 6601,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/ge-healthcare-thinkaloud-2024-ge-healthcare-1139308",
+     "team": "3"
+    }
+   ]
+  },
+  {
+   "key": "loreal-sustainability",
+   "name": "Sustainability Challenge",
+   "company": "L'Oréal",
+   "usualOpen": "09-12",
+   "usualClose": "10-07",
+   "seasons": [
+    {
+     "year": 2025,
+     "opens": "2025-07-16",
+     "closes": "2025-08-12",
+     "registered": 157005,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-loreal-sustainability-challenge-2025-loreal-1504673",
+     "team": "3"
+    },
+    {
+     "year": 2024,
+     "opens": "2024-10-03",
+     "closes": "2024-11-03",
+     "registered": 148808,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-loreal-sustainability-challenge-2024-loreal-1114541",
+     "team": "3"
+    },
+    {
+     "year": 2023,
+     "opens": "2023-10-11",
+     "closes": "2023-10-30",
+     "registered": 73830,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-loreal-sustainability-challenge-2023-loreal-790251",
+     "team": "3"
+    },
+    {
+     "year": 2022,
+     "opens": "2022-08-27",
+     "closes": "2022-09-11",
+     "registered": 14721,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-loreal-sustainability-challenge-2022-loreal-417697",
+     "team": "3"
+    }
+   ]
+  },
+  {
+   "key": "infosys-ingenious",
+   "name": "Ingenious",
+   "company": "Infosys",
+   "usualOpen": "09-17",
+   "usualClose": "09-28",
+   "seasons": [
+    {
+     "year": 2026,
+     "opens": "2026-09-23",
+     "closes": "2026-10-04",
+     "registered": 6505,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-infosys-ingenious-the-grand-finale-2026-infosys-1756227",
+     "team": "1"
+    },
+    {
+     "year": 2025,
+     "opens": "2025-09-15",
+     "closes": "2025-09-26",
+     "registered": 11437,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-infosys-ingenious-2025-infosys-1554534",
+     "team": "3"
+    },
+    {
+     "year": 2024,
+     "opens": "2024-09-12",
+     "closes": "2024-09-25",
+     "registered": 11428,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-infosys-ingenious-the-grand-finale-infosys-1151200",
+     "team": "3"
+    },
+    {
+     "year": 2022,
+     "opens": "2022-08-05",
+     "closes": "2022-09-07",
+     "registered": 12215,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-infosys-ingenious-2022-infosys-393899",
+     "team": "4"
+    }
+   ]
+  },
+  {
+   "key": "hdfc-life-aspire",
+   "name": "Aspire",
+   "company": "HDFC Life",
+   "usualOpen": "09-20",
+   "usualClose": "10-28",
+   "seasons": [
+    {
+     "year": 2026,
+     "opens": "2026-10-09",
+     "closes": "2026-11-13",
+     "registered": 16472,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-hdfc-lifes-aspire-30-hdfc-life-1760116",
+     "team": "1-3"
+    },
+    {
+     "year": 2025,
+     "opens": "2025-08-30",
+     "closes": "2025-10-12",
+     "registered": 13872,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-hdfc-lifes-aspire-20-hdfc-life-1545468",
+     "team": "1-3"
+    },
+    {
+     "year": 2024,
+     "opens": "2024-09-23",
+     "closes": "2024-10-28",
+     "registered": 10241,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-hdfc-lifes-aspire-hdfc-life-1167692",
+     "team": "1-3"
+    }
+   ]
+  },
+  {
+   "key": "gsk-e3",
+   "name": "E³",
+   "company": "GSK",
+   "usualOpen": "09-20",
+   "usualClose": "10-03",
+   "seasons": [
+    {
+     "year": 2025,
+     "opens": "2025-08-30",
+     "closes": "2025-09-14",
+     "registered": 4576,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-gsk-e3-engaging-and-exciting-minds-for-excellence-2025-glaxosmithkline-pharmaceuticals-limited-1538411",
+     "team": "3"
+    },
+    {
+     "year": 2024,
+     "opens": "2024-10-11",
+     "closes": "2024-10-22",
+     "registered": 3946,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-gsk-e3-engaging-and-exciting-minds-for-excellence-2024-glaxosmithkline-pharmaceuticals-limited-1177561",
+     "team": "3"
+    }
+   ]
+  },
+  {
+   "key": "samsung-edge",
+   "name": "E.D.G.E.",
+   "company": "Samsung",
+   "usualOpen": "09-24",
+   "usualClose": "10-08",
+   "seasons": [
+    {
+     "year": 2025,
+     "opens": "2025-09-26",
+     "closes": "2025-10-10",
+     "registered": 13170,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-samsung-edge-season-10-samsung-1563199",
+     "team": "3"
+    },
+    {
+     "year": 2024,
+     "opens": "2024-10-14",
+     "closes": "2024-10-27",
+     "registered": 14762,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-samsung-edge-90-samsung-1176880",
+     "team": "3"
+    },
+    {
+     "year": 2023,
+     "opens": "2023-09-01",
+     "closes": "2023-09-18",
+     "registered": 14906,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-samsung-edge-80-samsung-748694",
+     "team": "3"
+    }
+   ]
+  },
+  {
+   "key": "hp-power-lab",
+   "name": "HP Power Lab",
+   "company": "Hindustan Petroleum",
+   "usualOpen": "10-01",
+   "usualClose": "11-04",
+   "seasons": [
+    {
+     "year": 2026,
+     "opens": "2026-09-28",
+     "closes": "2026-10-29",
+     "registered": 187456,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-hp-power-lab-30-hindustan-petroleum-corporation-ltd-1761011",
+     "team": "1-4"
+    },
+    {
+     "year": 2025,
+     "opens": "2025-09-23",
+     "closes": "2025-11-04",
+     "registered": 131868,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-hp-power-lab-20-hindustan-petroleum-corporation-ltd-1559081",
+     "team": "1-4"
+    },
+    {
+     "year": 2024,
+     "opens": "2024-10-11",
+     "closes": "2024-11-11",
+     "registered": 129288,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-hp-power-lab-hindustan-petroleum-corporation-ltd-1176356",
+     "team": "1-4"
+    }
+   ]
+  },
+  {
+   "key": "abg-stratos",
+   "name": "Stratos",
+   "company": "Aditya Birla Group",
+   "usualOpen": "10-05",
+   "usualClose": "10-08",
+   "seasons": [
+    {
+     "year": 2022,
+     "opens": "2022-10-05",
+     "closes": "2022-10-08",
+     "registered": 1018,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/stratosphere-flagship-strategy-case-challenge-advaita2022-indian-school-of-business-isb-449000",
+     "team": "3"
+    }
+   ]
+  },
+  {
+   "key": "amara-raja",
+   "name": "Amp It Up",
+   "company": "Amara Raja",
+   "usualOpen": "11-09",
+   "usualClose": "11-28",
+   "seasons": [
+    {
+     "year": 2026,
+     "opens": "2026-11-09",
+     "closes": "2026-11-28",
+     "registered": 36873,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-amp-it-up-by-amara-raja-amp-it-up-by-amara-raja-amara-raja-group-1781282",
+     "team": "1-3"
+    }
+   ]
+  },
+  {
+   "key": "novartis-nest",
+   "name": "NEST",
+   "company": "Novartis",
+   "usualOpen": "11-16",
+   "usualClose": "12-22",
+   "seasons": [
+    {
+     "year": 2025,
+     "opens": "2025-11-19",
+     "closes": "2026-01-05",
+     "registered": 33314,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-nest-20-nurturing-excellence-strengthening-talent-novartis-1591009",
+     "team": "1-4"
+    },
+    {
+     "year": 2024,
+     "opens": "2024-11-13",
+     "closes": "2024-12-08",
+     "registered": 32743,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-novartis-nest-novartis-1213177",
+     "team": "1-5"
+    }
+   ]
+  },
+  {
+   "key": "loreal-brandstorm",
+   "name": "Brandstorm",
+   "company": "L'Oréal",
+   "usualOpen": "11-18",
+   "usualClose": "02-04",
+   "seasons": [
+    {
+     "year": 2026,
+     "opens": "2026-11-12",
+     "closes": "2027-01-13",
+     "registered": 0,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-loreal-brandstorm-2027-loreal-1806930",
+     "team": "3"
+    },
+    {
+     "year": 2025,
+     "opens": "2025-11-07",
+     "closes": "2026-02-22",
+     "registered": 40632,
+     "tracks": 2,
+     "url": "https://unstop.com/competitions/crp-my-fragrance-code-loreal-1613878",
+     "team": "1"
+    },
+    {
+     "year": 2024,
+     "opens": "2024-12-05",
+     "closes": "2025-02-07",
+     "registered": 0,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-loreal-brandstorm-2025-loreal-1267961",
+     "team": "3"
+    },
+    {
+     "year": 2023,
+     "opens": "2023-12-11",
+     "closes": "2024-02-12",
+     "registered": 0,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-loreal-brandstorm-2024-loreal-841424",
+     "team": "3"
+    },
+    {
+     "year": 2022,
+     "opens": "2022-12-20",
+     "closes": "2023-02-26",
+     "registered": 0,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-loreal-brandstorm-2023-loreal-553616",
+     "team": "3"
+    }
+   ]
+  },
+  {
+   "key": "sbi-ideationx",
+   "name": "IdeationX",
+   "company": "SBI Life",
+   "usualOpen": "11-24",
+   "usualClose": "12-25",
+   "seasons": [
+    {
+     "year": 2026,
+     "opens": "2026-11-24",
+     "closes": "2026-12-25",
+     "registered": 16441,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-ideationx-30-sbi-life-1826000",
+     "team": "2-4"
+    }
+   ]
+  },
+  {
+   "key": "asian-paints-trailblazers",
+   "name": "TrailBlazers",
+   "company": "Asian Paints",
+   "usualOpen": "11-29",
+   "usualClose": "12-27",
+   "seasons": [
+    {
+     "year": 2025,
+     "opens": "2025-11-26",
+     "closes": "2025-12-16",
+     "registered": 9181,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-asian-paints-trailblazers-2025-asian-paints-1600032",
+     "team": "1"
+    },
+    {
+     "year": 2024,
+     "opens": "2024-12-03",
+     "closes": "2025-01-06",
+     "registered": 6253,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-asian-paints-trailblazers-asian-paints-1264826",
+     "team": "1"
+    }
+   ]
+  },
+  {
+   "key": "eurogrip-torq",
+   "name": "TORQ Challenge",
+   "company": "TVS Eurogrip",
+   "usualOpen": "12-12",
+   "usualClose": "01-24",
+   "seasons": [
+    {
+     "year": 2026,
+     "opens": "2026-09-25",
+     "closes": "2026-12-05",
+     "registered": 56747,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-eurogrip-torq-challenge-40-eurogrip-torq-40-and-creator-challenge-tvs-srichakra-ltd-eurogrip-tyres-1746672",
+     "team": "1-3"
+    },
+    {
+     "year": 2025,
+     "opens": "2025-02-28",
+     "closes": "2025-03-16",
+     "registered": 41533,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-eurogrip-torq-challenge-30-eurogrip-1391351",
+     "team": "1-3"
+    }
+   ]
+  },
+  {
+   "key": "hero-campus",
+   "name": "Campus Challenge",
+   "company": "Hero MotoCorp",
+   "usualOpen": "12-13",
+   "usualClose": "01-26",
+   "seasons": [
+    {
+     "year": 2026,
+     "opens": "2026-12-17",
+     "closes": "2027-01-26",
+     "registered": 1447,
+     "tracks": 3,
+     "url": "https://unstop.com/competitions/crp-hero-campus-challenge-season-11-e-track-hero-campus-challenge-season-11-hero-motocorp-limited-1847518",
+     "team": "1-3"
+    },
+    {
+     "year": 2025,
+     "opens": "2025-12-01",
+     "closes": "2026-02-02",
+     "registered": 206673,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-hero-campus-challenge-season-10-hero-motocorp-limited-1598608",
+     "team": "1-3"
+    },
+    {
+     "year": 2023,
+     "opens": "2023-12-20",
+     "closes": "2024-01-19",
+     "registered": 100211,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-hero-campus-challenge-season-9-hero-motocorp-limited-840491",
+     "team": "3"
+    },
+    {
+     "year": 2022,
+     "opens": "2022-11-14",
+     "closes": "2022-12-16",
+     "registered": 75367,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-hero-campus-challenge-season-8-hero-motocorp-limited-488081",
+     "team": "3"
+    }
+   ]
+  },
+  {
+   "key": "lt-outthink",
+   "name": "OutThink",
+   "company": "Larsen & Toubro",
+   "usualOpen": "12-21",
+   "usualClose": "03-15",
+   "seasons": [
+    {
+     "year": 2026,
+     "opens": "2026-01-19",
+     "closes": "2026-04-22",
+     "registered": 7138,
+     "tracks": 3,
+     "url": "https://unstop.com/competitions/crp-outthink-2026-larsen-toubro-limited-lt-1605214",
+     "team": "1"
+    },
+    {
+     "year": 2025,
+     "opens": "2025-08-10",
+     "closes": "2025-09-17",
+     "registered": 92,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/virtual-strategy-outthink-the-giants-techfest25-annual-technical-festival-of-sliet-sant-longowal-institute--1538173",
+     "team": "1-3"
+    },
+    {
+     "year": 2025,
+     "opens": "2025-01-06",
+     "closes": "2025-02-09",
+     "registered": 6744,
+     "tracks": 1,
+     "url": "https://unstop.com/competitions/crp-outthink-2025-larsen-toubro-limited-lt-1253404",
+     "team": "3"
+    }
+   ]
+  }
+ ]
+}

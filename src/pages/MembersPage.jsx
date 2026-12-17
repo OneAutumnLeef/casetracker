@@ -1,19 +1,24 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAppData } from '../App';
-import { addMember, addMembers, updateMember, deleteMember } from '../supabase/services';
-import { Plus, Search, Trash2, Edit3, User, Upload, Users, BadgeCheck } from 'lucide-react';
+import { addMember, addMembers, updateMember, setMemberEmail, deleteMember, errorText } from '../supabase/services';
+import { Plus, Search, Trash2, Edit3, User, Upload, Users, BadgeCheck, CheckCircle2 } from 'lucide-react';
 import Modal from '../components/Modal';
 import Avatar from '../components/Avatar';
+import BatchPicker from '../components/BatchPicker';
 import {
-  AVATAR_COLORS, colorForName, parseMemberLines, composition, totalTeamsForMember,
+  AVATAR_COLORS, colorForName, parseMemberLines, planImport, composition, inBatch,
   DOMAINS, domainColor, domainAbbr, sectionsIn, sectionLabel,
 } from '../utils';
 
 const PAGE_SIZE = 96; // keep phone DOM light with a 500-person batch
 
 export default function MembersPage() {
-  const { members, allTeams, loading, isAdmin } = useAppData();
+  const { allMembers, currentBatch, allTeams, loading, isAdmin, user } = useAppData();
+  const [batch, setBatch] = useState(''); // '' = current batch
+  const members = useMemo(() => allMembers.filter((m) => inBatch(m, batch, currentBatch)), [allMembers, batch, currentBatch]);
+  const [flash, setFlash] = useState('');
+  const toast = (msg) => { setFlash(msg); setTimeout(() => setFlash(''), 6000); };
   const [showAdd, setShowAdd] = useState(false);
   const [showBulk, setShowBulk] = useState(false);
   const [editMember, setEditMember] = useState(null);
@@ -39,6 +44,10 @@ export default function MembersPage() {
     return true;
   });
   const shown = filtered.slice(0, limit);
+  const remove = async (m) => {
+    if (!confirm(`Delete ${m.name}? They will be taken off every team.`)) return;
+    try { await deleteMember(m.id); } catch (e) { toast(errorText(e, `${m.name} was not deleted. Please try again.`)); }
+  };
   const c = composition(members);
   const claimedCount = members.filter((m) => m.uid).length;
 
@@ -61,8 +70,9 @@ export default function MembersPage() {
       <div className="toolbar">
         <div className="search-bar">
           <Search size={18} />
-          <input className="form-input" placeholder="Search members…" value={search} onChange={(e) => { setSearch(e.target.value); setLimit(PAGE_SIZE); }} />
+          <input className="form-input" placeholder="Search people…" value={search} onChange={(e) => { setSearch(e.target.value); setLimit(PAGE_SIZE); }} />
         </div>
+        <BatchPicker value={batch} onChange={(b) => { setBatch(b); setSFilter('all'); setLimit(PAGE_SIZE); }} />
         <div className="filters">
           {['all', 'male', 'female'].map((f) => (
             <button key={f} className={`filter-chip${gFilter === f ? ' active' : ''}`} onClick={() => setGFilter(f)}>
@@ -83,7 +93,7 @@ export default function MembersPage() {
           ))}
         </div>
         <div className="toolbar-spacer" />
-        <button className="btn btn-secondary" onClick={() => setShowBulk(true)}><Upload size={16} /> Bulk import</button>
+        {isAdmin && <button className="btn btn-secondary" onClick={() => setShowBulk(true)}><Upload size={16} /> Bulk import</button>}
         <button className="btn btn-primary" onClick={() => setShowAdd(true)}><Plus size={16} /> Add member</button>
       </div>
 
@@ -92,9 +102,13 @@ export default function MembersPage() {
       ) : members.length === 0 ? (
         <div className="empty-card">
           <Users size={44} />
-          <h3>No members yet</h3>
-          <p>Add your batch to start forming teams. The fastest way is bulk import.</p>
-          <button className="btn btn-primary" onClick={() => setShowBulk(true)}><Upload size={16} /> Bulk import members</button>
+          <h3>Nobody here yet</h3>
+          {isAdmin ? (
+            <>
+              <p>Add your batch to start forming teams. The fastest way is bulk import.</p>
+              <button className="btn btn-primary" onClick={() => setShowBulk(true)}><Upload size={16} /> Bulk import members</button>
+            </>
+          ) : <p>An admin has not added the batch list yet.</p>}
         </div>
       ) : filtered.length === 0 ? (
         <div className="empty-card"><User size={44} /><h3>No members match</h3><p>Try a different search or filter.</p></div>
@@ -110,6 +124,7 @@ export default function MembersPage() {
                     {m.uid && <BadgeCheck size={14} className="claimed-badge" title="Account linked" />}
                   </div>
                   <div className="member-tags">
+                    {batch && currentBatch && <span className="mini-tag">{m.batch || currentBatch}</span>}
                     {m.section && <span className="mini-tag">{sectionLabel(m.section)}</span>}
                     <span className={`mini-tag ${m.gender}`}>{m.gender === 'male' ? 'M' : 'F'}</span>
                     <span className="mini-tag bg">{m.background === 'engineering' ? 'Eng' : 'Non-eng'}</span>
@@ -118,9 +133,12 @@ export default function MembersPage() {
                   </div>
                 </div>
                 <div className="member-actions" onClick={(e) => e.stopPropagation()}>
-                  <button className="icon-btn" onClick={() => setEditMember(m)}><Edit3 size={15} /></button>
+                  {/* A name nobody has linked is anyone's to correct; a linked one is not. */}
+                  {(isAdmin || !m.uid || m.uid === user?.uid) && (
+                    <button className="icon-btn" title="Edit" onClick={() => setEditMember(m)}><Edit3 size={15} /></button>
+                  )}
                   {isAdmin && (
-                    <button className="icon-btn danger" onClick={() => confirm(`Delete ${m.name}?`) && deleteMember(m.id)}><Trash2 size={15} /></button>
+                    <button className="icon-btn danger" title="Delete" onClick={() => remove(m)}><Trash2 size={15} /></button>
                   )}
                 </div>
               </div>
@@ -137,12 +155,17 @@ export default function MembersPage() {
       )}
 
       {(showAdd || editMember) && <MemberModal member={editMember} onClose={() => { setShowAdd(false); setEditMember(null); }} />}
-      {showBulk && <BulkModal existing={members} onClose={() => setShowBulk(false)} />}
+      {showBulk && <BulkModal existing={allMembers} currentBatch={currentBatch} onClose={() => setShowBulk(false)} />}
+      {flash && <div className="toast">{flash}</div>}
     </div>
   );
 }
 
 function MemberModal({ member, onClose }) {
+  const { isAdmin, config } = useAppData();
+  // Only the account with this address can pick the name. Admins can correct it.
+  const canSetEmail = !!member && isAdmin && config?.upgraded;
+  const [email, setEmail] = useState(member?.email || '');
   const [form, setForm] = useState({
     name: member?.name || '',
     gender: member?.gender || 'male',
@@ -152,17 +175,24 @@ function MemberModal({ member, onClose }) {
     color: member?.color || colorForName(member?.name || ''),
   });
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
   const set = (k, v) => setForm((p) => ({ ...p, [k]: v }));
 
   const save = async () => {
     if (!form.name.trim()) return;
     setSaving(true);
+    setError('');
     const payload = { ...form, name: form.name.trim(), section: form.section.trim().toUpperCase() };
     try {
       // updateMember merges fields — never touches uid/email (claim binding).
       if (member) await updateMember(member.id, payload); else await addMember(payload);
+      const address = email.trim().toLowerCase();
+      if (canSetEmail && !member.uid && address !== (member.email || '')) await setMemberEmail(member.id, address);
       onClose();
-    } catch (e) { console.error(e); setSaving(false); }
+    } catch (e) {
+      setError(errorText(e));
+      setSaving(false);
+    }
   };
 
   return (
@@ -198,6 +228,15 @@ function MemberModal({ member, onClose }) {
             </select>
           </div>
         </div>
+        {canSetEmail && (
+          <div className="form-group">
+            <label className="form-label">Institute email</label>
+            <input className="form-input" type="email" placeholder="name@email.iimcal.ac.in" value={email} disabled={!!member.uid} onChange={(e) => setEmail(e.target.value)} />
+            <p className="muted sm" style={{ marginTop: 7 }}>
+              {member.uid ? 'An account is linked to this name. To change the email, unlink it on the Admin page first.' : 'Only the person who signs in with this email can pick this name.'}
+            </p>
+          </div>
+        )}
         <div className="form-group">
           <label className="form-label">Avatar colour</label>
           <div className="color-row">
@@ -206,6 +245,7 @@ function MemberModal({ member, onClose }) {
             ))}
           </div>
         </div>
+        {error && <p className="form-error" role="alert">{error}</p>}
       </div>
       <div className="modal-actions">
         <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
@@ -215,59 +255,90 @@ function MemberModal({ member, onClose }) {
   );
 }
 
-function BulkModal({ existing, onClose }) {
+function BulkModal({ existing, currentBatch, onClose }) {
   const [text, setText] = useState('');
   const [saving, setSaving] = useState(false);
-  const parsed = parseMemberLines(text);
-  const existingNames = new Set(existing.map((m) => m.name?.toLowerCase()));
-  // Only NEW names are added — re-importing an updated list never overwrites
-  // existing entries (or their claimed uid/email bindings).
-  const fresh = parsed.filter((m) => !existingNames.has(m.name.toLowerCase()));
-  const dupes = parsed.length - fresh.length;
+  const [error, setError] = useState('');
+  const [result, setResult] = useState(null); // what happened, shown after the import
+  // Only NEW people are added. Importing an updated list again never changes
+  // someone who is already there (or the account linked to them).
+  const { add, skipped, notes } = useMemo(
+    () => planImport(parseMemberLines(text), existing, currentBatch),
+    [text, existing, currentBatch],
+  );
 
   const save = async () => {
-    if (!fresh.length) return;
+    if (!add.length) return;
     setSaving(true);
-    try { await addMembers(fresh); onClose(); }
-    catch (e) { console.error(e); setSaving(false); }
+    setError('');
+    const plan = { skipped, notes };
+    try { const created = await addMembers(add); setResult({ added: created.length, ...plan }); }
+    catch (e) { setError(errorText(e, 'Nobody was added. Please try again.')); }
+    setSaving(false);
   };
+
+  if (result) {
+    return (
+      <Modal onClose={onClose} title="Bulk import members">
+        <div className="form-grid">
+          <p className="import-done"><CheckCircle2 size={18} /> {result.added} {result.added === 1 ? 'person' : 'people'} added{currentBatch ? ` to ${currentBatch}` : ''}.</p>
+          <ImportList title="Skipped" items={result.skipped} />
+          <ImportList title="Added, but worth a look" items={result.notes} />
+        </div>
+        <div className="modal-actions"><button className="btn btn-primary" onClick={onClose}>Done</button></div>
+      </Modal>
+    );
+  }
 
   return (
     <Modal onClose={onClose} title="Bulk import members">
       <div className="form-grid">
         <p className="muted sm">
-          One person per line. After the name, optionally add (any order): gender, background, domain,
-          section (<code>sec A</code>) and email — an email pre-links their account, so sign-in claims their profile automatically.<br />
-          <code>Priya Sharma, female, non-eng, finance, sec B, priya@iimcal.ac.in</code> · <code>Arjun M, m, eng, sec A</code> · <code>Karthik</code>
+          One person per line. After the name you can add, in any order: gender, background, domain,
+          section (<code>sec A</code>) and email. With their institute email, people are linked to their name by themselves when they sign in.<br />
+          <code>Priya Sharma, female, non-eng, finance, sec B, priyas29@email.iimcal.ac.in</code>
         </p>
         <textarea
           className="form-input mono"
           style={{ minHeight: 180 }}
-          placeholder={'Priya, female, non-eng, sec B\nArjun, male, engineering, sec A\nKarthik\nMeena, f, sec C'}
+          placeholder={'Priya Sharma, female, non-eng, sec B, priyas29@email.iimcal.ac.in\nArjun Mehta, male, engineering, sec A\nMeena Iyer, f, sec C'}
           value={text}
           onChange={(e) => setText(e.target.value)}
           autoFocus
         />
-        {parsed.length > 0 && (
+        {add.length > 0 && (
           <div className="bulk-preview">
-            <div className="bulk-preview-head">
-              {fresh.length} to add{dupes > 0 ? ` · ${dupes} duplicate${dupes !== 1 ? 's' : ''} skipped` : ''}
-            </div>
+            <div className="bulk-preview-head">{add.length} to add{currentBatch ? ` to ${currentBatch}` : ''}</div>
             <div className="bulk-chips">
-              {fresh.slice(0, 30).map((m, i) => (
+              {add.slice(0, 30).map((m, i) => (
                 <span key={i} className="bulk-chip">
                   <span className={`dot ${m.gender}`} /> {m.name} <em>{m.section ? `${m.section} · ` : ''}{m.background === 'engineering' ? 'E' : 'N'} · {domainAbbr(m.domain)}</em>
                 </span>
               ))}
-              {fresh.length > 30 && <span className="bulk-chip">+{fresh.length - 30} more</span>}
+              {add.length > 30 && <span className="bulk-chip">+{add.length - 30} more</span>}
             </div>
           </div>
         )}
+        <ImportList title="Will be skipped" items={skipped} />
+        <ImportList title="Will be added, but worth a look" items={notes} />
+        {error && <p className="form-error" role="alert">{error}</p>}
       </div>
       <div className="modal-actions">
         <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
-        <button className="btn btn-primary" onClick={save} disabled={saving || !fresh.length}>{saving ? 'Adding…' : `Add ${fresh.length} member${fresh.length !== 1 ? 's' : ''}`}</button>
+        <button className="btn btn-primary" onClick={save} disabled={saving || !add.length}>{saving ? 'Adding…' : `Add ${add.length} ${add.length === 1 ? 'person' : 'people'}`}</button>
       </div>
     </Modal>
+  );
+}
+
+function ImportList({ title, items }) {
+  if (!items.length) return null;
+  return (
+    <div className="bulk-preview">
+      <div className="bulk-preview-head">{title}: {items.length}</div>
+      <ul className="import-list">
+        {items.map((s, i) => <li key={i}><strong>{s.who}</strong> {s.why}</li>)}
+      </ul>
+    </div>
   );
 }

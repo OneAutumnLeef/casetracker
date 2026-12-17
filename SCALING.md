@@ -13,10 +13,10 @@ dissolves all four:
 
 | Concern | Firestore (v2) | Supabase (v3) |
 |---|---|---|
-| One team per person per comp | Client `runTransaction` on a teams map | `unique (competition_id, member_id)` — a database constraint |
+| One team per person per comp | Client `runTransaction` on a teams map | `unique (competition_id, member_id)` — a database constraint. Team size and lock are checked by a trigger on every way into a team |
 | Deleted member cleanup | Scheduled ghost-GC job with race hazards | FK `on delete cascade` — instant, atomic, free |
-| Attribution / audit | Rules check a client-supplied `updatedBy` | `before` trigger stamps `auth.uid()` server-side — unforgeable |
-| Claim hijack (uid/email fields) | Impossible to field-gate inside a map doc | Column grants: those columns are only writable via `claim_profile()` |
+| Attribution / audit | Rules check a client-supplied `updatedBy` | Triggers stamp `auth.uid()` and write every change, deletions included, to `audit_log` with the old row |
+| Claim hijack (uid/email fields) | Impossible to field-gate inside a map doc | Only `claim_profile()` can link a name, and a name imported with an email only opens to that email |
 | Admin/destructive ops | Rules + `get()` lookups per write | RLS policies + `security definer` RPCs |
 | Sign-in | Popup (broken in iOS standalone PWAs) | Same-window redirect OAuth (PKCE) — works everywhere |
 | Read quota | 50K reads/day, resets 12:30 PM IST | No read metering — limits are connections/egress/storage |
@@ -26,69 +26,104 @@ The one genuine regression: **no offline write queue**. Firestore quietly
 queued writes on flaky wifi; Supabase writes fail while offline. The app
 shows an explicit offline banner instead of pretending.
 
-## Free-tier math (Supabase free: 500 MB DB, 5 GB egress/mo, 200 realtime connections, 2M realtime messages/mo, 50K MAU)
+## Free-tier math (Supabase free: 500 MB database, 5 GB egress a month, 200 realtime connections, 100 realtime messages a second, 2M a month)
 
-Assumptions: 500 students, ~60 live comps, peak ~100–150 concurrent, ~40 tabs
-visible (hidden tabs disconnect after 60 s — the same listener hygiene as v2,
-now saving realtime *connections* instead of billed reads).
+Measured on 18 December 2026 with 500 people and realistic descriptions,
+against a local stand-in, not the live project.
 
-- **Database size:** the entire dataset (roster + several seasons) is under
-  5 MB. Not a factor.
-- **Egress:** initial load ≈ 100–150 KB/session (paged selects); realtime
-  deltas are single rows (~0.5 KB). 500 users × 2 sessions/day ≈ 4 GB/month —
-  inside the cap, close enough to watch. Realtime rows are tiny; the initial
-  fetch dominates.
-- **Realtime connections (the binding constraint):** one per open visible
-  tab. Peak 100–150 fits under 200, but a launch-evening spike past it means
-  some tabs silently lose live updates (the client falls back to
-  reconnect-with-refetch every 30 s, and refetches on tab focus). If the
-  batch really lives in this app, **Supabase Pro ($25/mo) raises it to 500**
-  — that's the honest scale-up lever, the way Blaze was for Firestore.
-- **Realtime messages:** every row change × every subscribed client. A
-  formation evening: ~500 changes × 100 clients = 50K messages; 2M/month is
-  comfortable *because the sync bot is diff-aware* — the v2 lesson (a bot
-  stamping every row twice hourly would eat the budget alone) still applies.
-- **Free-tier pausing:** projects pause after ~7 days of inactivity. The
-  twice-hourly sync Action doubles as the keepalive, so this never triggers
-  while the workflows are enabled.
+- **Database size:** the whole dataset is a few MB. The audit log keeps the
+  newest 20,000 changes and 180 days: a few MB normally, 160 MB if every entry
+  were the largest allowed.
+- **Egress, the monthly limit to watch:** opening the app downloaded 72 KB
+  compressed at 15 competitions, 129 KB at 60 and 192 KB at 150. At 500 people
+  × 2 opens a day that is about 3.9 GB a month at 60 and 5.8 GB at 150, already
+  over the cap, before counting reloads when people switch back to the tab.
+  These numbers are from a client that fetched everything twice per open;
+  fixing that halves them. We could not confirm whether Supabase counts
+  compressed bytes. Check Usage in the dashboard after the first week.
+- **Realtime messages per second, the limit you hit first:** one change seen by
+  100 open tabs is 100 messages, which is the free plan's whole second. A
+  shuffle of 60 people or an import of 500 goes far past it. Supabase then
+  disconnects clients until the rate drops, and each one reloads everything
+  when it comes back. Nothing is lost, but the board is stale for a while. Do
+  big imports and shuffles at quiet times.
+- **Realtime connections:** one per visible tab (hidden tabs disconnect after
+  60 s). Past 200, a tab still loads but gets no live updates until a slot
+  frees up. The 30-second refetch this document used to promise did not work:
+  the library's own retries kept resetting that timer.
+- **A team's tasks and requests** are live too, but only that team receives
+  them, so they cost little. Links, playbook notes and announcements are
+  fetched when a page opens.
+- **Query cost:** access rules are evaluated once per query. Before December
+  2026 they ran once per row, and the queries behind one page load took about
+  20 times as long (1,600 ms against 80 ms on the same test machine).
+- **Pausing:** projects pause after about a week without activity. The hourly
+  sync prevents that, **as long as it runs**. GitHub switches scheduled jobs off
+  after 60 days without a commit in a public repo, which is what happened on
+  3 September 2026. The sync now renews itself; HANDOVER.md has the monthly check.
+- **The way up** is Supabase Pro (about $25 a month): higher realtime and egress
+  limits, daily backups and no pausing. Moving the board from per-row changes to
+  one "competition X changed" broadcast would also lift the message limit. That
+  has not been done.
 
 ## Concurrency
 
-- `move_member_to_team` locks the target team row (`for update`) → capacity
-  checks serialize; the unique membership constraint catches everything else.
-  No optimistic-retry loops, no lost drags.
-- `apply_team_assignments` (shuffle/auto-balance) is one transaction; locked
-  teams are skipped inside it.
+- Every way into a team goes through one function, `place_member`. It locks the
+  person, then the team, so two people racing
+  for one seat queue up and the second is told it is full. Space and lock are
+  checked *before* the old place is given up, so a refused move changes nothing.
+  (Until December 2026 the old place went first, and a refused move left the
+  person in no team.)
+- `apply_team_assignments`: auto-balance only adds people; shuffle reseats the
+  people it was given and leaves anyone who joined meanwhile where they are. If
+  a seat has gone, they get another team. Locked teams are skipped.
 - `merge_members` (duplicate people) is one transaction, exposed in the
   Admin page.
+- The locking was reviewed, not load-tested: the test database runs one
+  connection at a time.
 
 ## Security model
 
-Community-trust **inside** the authenticated batch: any signed-in (and
-optionally domain-matched) account can edit rosters and teams — that's the
-product. The database guarantees what trust can't:
+Community trust **inside** the institute: any signed-in account that matches the
+email pattern can add and edit competitions, and add people and teams. A team
+is edited by the people in it, and a linked profile by its owner. That is the
+product. It is the whole institute domain, not only the batch. What the database
+guarantees regardless of the client:
 
-1. **Attribution is unforgeable** — triggers stamp `updated_by`/`created_by`
-   from `auth.uid()`; backups + rows identify any vandal.
-2. **`created_by` is immutable** (trigger) — no self-promotion to "creator"
-   for delete rights. Deletes are admin-or-actual-creator; sync/seed rows
-   have no creator, so they're admin-delete only.
-3. **Bans are enforceable** — `app_config.banned` blocks reads and writes.
-   One realtime caveat: DELETE events carry only row ids and bypass select
-   policies, so a banned user with an already-open socket still sees ids of
-   deleted rows (no content) until their session ends — for a full cut,
-   also delete/sign-out their auth user in the Supabase dashboard.
-4. **Claims can't be hijacked** — `user_id`/`email`/`claimed_at` have no
-   column grant; the only path is the atomic `claim_profile()` RPC, which
-   fails loudly on a taken profile.
-5. **Optional email gate** — `app_config.email_pattern` (full-match Postgres
-   regex) restricts writes to institute addresses; admins bypass it; the
-   Admin page refuses to save a pattern that doesn't match your own email.
+1. **Every change is attributed, deletions too.** `audit_log` holds who, when and
+   the old row. Only triggers write it, only admins read it, and nobody can edit
+   it. Routine sync updates are left out.
+2. **One request cannot touch more than 20 rows** unless it comes from an admin.
+   A determined vandal can still send many small requests; the log and a ban
+   are the answer to that.
+3. **Archiving, importing lists, merging, settings and batches are admin-only.**
+   So are auto-balance and shuffle, and deleting a competition that has other
+   people's teams in it. A team is deleted, locked or given a stage only by the
+   people on it or an admin.
+4. **Names can't be taken.** A name imported with an email only opens to that
+   email, and unlinking never erases it. Names imported *without* an email are
+   first come, first served, so import emails.
+5. **Teams are private and ask-first.** Nobody gets into a team unless it agrees,
+   so its links, tasks and requests stay with it (admins see links and tasks).
+   Open doors: an empty team, and one that switched `open_join` on. Adding the
+   competition gives no say over its teams, and making a team gives one only
+   until somebody else gets in; otherwise anyone could set up empty teams, wait
+   for rivals to fill them and walk in. Two limits: a name imported without an
+   email can be claimed by anyone, along with its seat in a team; and a team's
+   `notes` field is readable by everyone, as it always was.
+6. **Bans** block reads and writes. DELETE events carry only row ids and skip
+   the access rules, so an open tab of a banned account still sees ids of deleted
+   rows until it closes.
+7. **Settings that could lock people out are checked when saved:** a broken email
+   pattern, one that fits no linked student, one that shuts out the admin saving
+   it, an empty admin list, or a minimum version more than one step up.
 
 There is deliberately **no in-app admin bootstrap**: the migration script
-creates `app_config` with the deployer's email before anyone else can sign
-in. Backup artifacts are AES-256-GCM encrypted (public repo!); the backup
-workflow refuses to run without `BACKUP_KEY`.
+creates `app_config` with the deployer's email. Between running `schema.sql` and
+that script, a new project is open to any Google account, so do them together
+and set the email pattern before importing anyone. Backups are AES-256-GCM
+encrypted because the repo is public; the workflow refuses to run without
+`BACKUP_KEY`.
 
 ## Cutover from the Firebase version
 
@@ -115,6 +150,7 @@ stacks**, which makes this cutover far gentler than the v1→v2 Firestore one:
 - Bulk-import the roster **with emails** — those people are auto-claimed on
   first sign-in; no rush at all.
 - Claims are atomic: duplicate names show section + background in the claim
-  list, and a taken profile fails loudly instead of last-write-wins.
+  list. A taken name, or one reserved for another email, is refused with a reason.
 - Duplicates happen anyway → Admin page → Merge duplicates (one transaction).
-- Set `email_pattern` once you know which addresses the batch uses.
+- Check `email_pattern` covers the addresses the batch uses.
+- Next year: [HANDOVER.md](HANDOVER.md).

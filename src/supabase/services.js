@@ -3,7 +3,7 @@ import { seedCompetitions } from '../data/seedData';
 
 // Bump when a deploy REQUIRES every client to reload (schema changes).
 // Admins raise app_config.min_client_version to force stale tabs to update.
-export const APP_VERSION = 3;
+export const APP_VERSION = 4;
 
 // ─────────────────────────────────────────────────────
 // Supabase data model (see supabase/schema.sql):
@@ -20,30 +20,66 @@ export const APP_VERSION = 3;
 export const isDemoMode = () => !isConfigured;
 export const demoUser = { uid: 'demo', displayName: 'Demo user', email: 'demo@this-device', isDemo: true };
 
-// ── Status (problem taxonomy → App banner) ───────────
-// problem: null | 'blocked' (RLS/permissions). No 'quota' — Supabase has no
-// daily read quota; offline is handled by navigator.onLine in App.
-let status = { mode: isConfigured ? 'live' : 'demo', problem: null };
+// ── Status (what App tells the user about the connection) ──
+//   problem: null | 'blocked' (the account may not read the data)
+//   load:    'loading' | 'ok' | 'failed' (did the last load work?)
+//   busy:    a load is running right now
+//   live:    false once the realtime connection has been gone for a while
+// Being offline is handled by navigator.onLine in App.
+let status = { mode: isConfigured ? 'live' : 'demo', problem: null, load: isConfigured ? 'loading' : 'ok', busy: false, live: true };
 const statusListeners = new Set();
 export function subscribeStatus(cb) {
   statusListeners.add(cb);
   cb(status);
   return () => statusListeners.delete(cb);
 }
-const setProblem = (p) => {
-  if (status.problem === p) return;
-  status = { ...status, problem: p };
+const setStatus = (patch) => {
+  if (Object.keys(patch).every((k) => status[k] === patch[k])) return;
+  status = { ...status, ...patch };
   statusListeners.forEach((cb) => cb(status));
 };
-export const clearProblem = () => setProblem(null);
-const classify = (e) => {
-  const code = String(e?.code || '');
-  const httpStatus = e?.status || 0;
-  if (code === '42501' || code === 'PGRST301' || httpStatus === 401 || httpStatus === 403) return 'blocked';
-  return null; // transient/network
+
+// ── Errors ───────────────────────────────────────────
+// supabase-js returns errors instead of throwing them. Turn them into real
+// Errors that carry the database code and HTTP status, so errorText() can
+// explain them and callers can tell "not migrated yet" from "failed".
+const toError = (res) => Object.assign(new Error(res.error?.message || 'Request failed'), {
+  code: String(res.error?.code || ''), status: res.status || res.error?.status || 0,
+});
+const throwIfError = (res) => { if (res.error) throw toError(res); return res.data; };
+const rpc = async (name, args) => {
+  const res = await supabase.rpc(name, args);
+  if (res.error) throw Object.assign(toError(res), { fromRpc: true });
+  return res.data;
 };
-const noteError = (e) => { const p = classify(e); if (p) setProblem(p); return e; };
-const throwIfError = ({ error, data }) => { if (error) throw noteError(error); return data; };
+// A message written by us, safe to show word for word.
+const plainError = (message) => Object.assign(new Error(message), { plain: true });
+// An update or delete that RLS refuses is not an error in Postgres: it just
+// touches no rows. Ask for the rows back and say so when there are none.
+const mustSave = (rows) => {
+  if (!rows || (Array.isArray(rows) && !rows.length)) throw plainError('Nothing was saved. You may not have permission, or it was deleted.');
+  return Array.isArray(rows) ? rows[0] : rows;
+};
+const isBlocked = (e) => e.code === '42501' || e.code === 'PGRST301' || e.status === 401 || e.status === 403;
+// Function, column or table that this database does not have (migration not run yet).
+const isMissing = (e) => ['PGRST202', 'PGRST204', 'PGRST205', '42883', '42703', '42P01'].includes(e.code);
+const isOffline = (e) => !e.code && (e.status === 0 || /failed to fetch|networkerror|load failed|fetch failed|timeout|abort/i.test(e.message));
+
+// One plain sentence for any failed save. Messages raised on purpose by our
+// database functions are shown as they are.
+export function errorText(e, fallback = 'That didn’t save. Please try again.') {
+  if (!e) return fallback;
+  const msg = String(e.message || '').trim();
+  if (e.plain) return msg;
+  if (msg === 'offline' || isOffline(e)) return 'Can’t reach CaseTracker right now. Check your internet and try again.';
+  if (/row-level security|permission denied/i.test(msg)) return 'You don’t have permission to do that. Ask an admin for help.';
+  if (['PGRST301', 'PGRST303'].includes(e.code) || (e.status === 401 && e.code !== 'P0001')) return 'Your sign-in has run out. Reload the page and sign in again.';
+  if (isMissing(e)) return 'The database needs an update before this works. Please tell an admin.';
+  if (e.code === '23505') return 'That is already on the list.';
+  if (msg && (/^(P0|42501)/.test(e.code) || (e.fromRpc && /^(22|23514|28|55)/.test(e.code)))) return msg;
+  if (e.status === 429 || e.status >= 500) return 'CaseTracker is busy right now. Please try again in a minute.';
+  return fallback;
+}
 
 const genId = (prefix) => `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 export const newTeamId = () => genId('team');
@@ -54,19 +90,29 @@ const rowToMember = (r) => clean({
   id: r.id, name: r.name, gender: r.gender, background: r.background, domain: r.domain,
   section: r.section || '', color: r.color || '', email: r.email || undefined,
   uid: r.user_id || undefined, claimedAt: r.claimed_at || undefined, createdAt: r.created_at,
+  batch: r.batch || '', // '' (or no such column yet) counts as the current batch
+  emailImported: !!r.email_imported, // the name is reserved for that address
 });
 const memberToRow = (m) => clean({
   name: m.name, gender: m.gender, background: m.background, domain: m.domain,
   section: m.section, color: m.color, email: m.email ? String(m.email).toLowerCase() : m.email,
+  batch: m.batch || undefined,
 });
 
 const rowToTeam = (r) => ({
   name: r.name, registered: r.registered, round: r.round, result: r.result,
   locked: r.locked, leadId: r.lead_id || '', notes: r.notes || '', createdAt: r.created_at,
+  createdBy: r.created_by || '', // '' when unknown (older teams, or no such column yet)
+  // true: anyone can join. false: people ask first. undefined: a database that
+  // doesn't know about asking yet, where everyone joins directly.
+  openJoin: r.open_join, openToRequests: r.open_to_requests !== false,
 });
 const teamPatchToRow = (p) => clean({
   name: p.name, registered: p.registered, round: p.round, result: p.result,
-  locked: p.locked, lead_id: p.leadId, notes: p.notes,
+  locked: p.locked, lead_id: p.leadId, notes: p.notes, open_join: p.openJoin,
+});
+const rowToRequest = (r) => ({
+  id: r.id, teamId: r.team_id, memberId: r.member_id, direction: r.direction, message: r.message || '', createdAt: r.created_at,
 });
 
 const compToRow = (c) => clean({
@@ -96,6 +142,8 @@ const rowToConfig = (r) => (r ? {
   adminEmails: r.admin_emails || [], emailPattern: r.email_pattern || '',
   banned: r.banned || [], dismissedSeedKeys: r.dismissed_seed_keys || [],
   minClientVersion: r.min_client_version || 0, migratedAt: r.migrated_at || null,
+  currentBatch: r.current_batch || '',
+  upgraded: 'current_batch' in r, // the December 2026 database update is installed
 } : null);
 
 // ── Local (demo-only) store — unchanged from v2 ──────
@@ -107,20 +155,29 @@ const LS = {
   write(key, value) { localStorage.setItem(key, JSON.stringify(value)); },
 };
 const demo = {
-  listeners: { roster: new Set(), comps: new Set(), config: new Set() },
+  listeners: { roster: new Set(), comps: new Set(), config: new Set(), requests: new Set() },
   roster() { return LS.read('ct2_roster', {}); },
   comps() {
     const existing = LS.read('ct2_comps', null);
-    if (existing) return existing;
+    if (existing) {
+      return existing.map((c) => ({
+        ...c, teams: Object.fromEntries(Object.entries(c.teams || {}).map(([id, t]) => [id, { openJoin: false, createdBy: '', ...t }])),
+      }));
+    }
     const seeded = seedCompetitions.map(({ id, ...c }) => ({
       ...c, id: `seed_${c.seedKey}`, archived: false, teams: {}, interestedIds: [], createdAt: new Date().toISOString(),
     }));
     LS.write('ct2_comps', seeded);
     return seeded;
   },
-  config() { return LS.read('ct2_config', { adminEmails: ['demo@this-device'], banned: [], dismissedSeedKeys: [] }); },
+  config() {
+    return { currentBatch: '', upgraded: true, ...LS.read('ct2_config', { adminEmails: ['demo@this-device'], banned: [], dismissedSeedKeys: [] }) };
+  },
   saveRoster(r) { LS.write('ct2_roster', r); demo.listeners.roster.forEach((cb) => cb(r)); },
   saveComps(c) { LS.write('ct2_comps', c); demo.listeners.comps.forEach((cb) => cb(c)); },
+  saveConfig(c) { LS.write('ct2_config', c); demo.listeners.config.forEach((cb) => cb(demo.config())); },
+  requests() { return LS.read('ct2_requests', []); }, // pending only
+  saveRequests(r) { LS.write('ct2_requests', r); demo.listeners.requests.forEach((cb) => cb(r)); },
   sub(kind, cb, snapshot) {
     demo.listeners[kind].add(cb);
     cb(snapshot());
@@ -141,12 +198,14 @@ const cache = {
   teams: new Map(),     // id → row
   tm: new Map(),        // `${team_id}|${member_id}` → row
   interests: new Map(), // `${competition_id}|${member_id}` → row
+  requests: new Map(),  // id → row (pending only; the database shows you only your own and your teams')
   config: undefined,
 };
-const listeners = { roster: new Set(), comps: new Set(), config: new Set() };
-let channel = null;
+// Asking to join, batches and the rest came with one database update. Its
+// settings row tells whether it is there, so nothing has to be tried and fail.
+const upgraded = () => !!cache.config && 'current_batch' in cache.config;
+const listeners = { roster: new Set(), comps: new Set(), config: new Set(), requests: new Set() };
 let engineUsers = 0;
-let retryTimer = null;
 let emitTimer = null;
 let loaded = false; // first refetchAll done — before that, don't serve empty caches
 
@@ -183,8 +242,11 @@ function shapeComps(compRows) {
     return comp;
   }).sort(byCreatedDesc);
 }
+const shapeRequests = () => [...cache.requests.values()].map(rowToRequest)
+  .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
 function emit() {
   clearTimeout(emitTimer);
+  if (!loaded) return; // empty caches would look like an empty app
   emitTimer = setTimeout(() => {
     const members = shapeMembers();
     const comps = shapeComps([...cache.comps.values()]);
@@ -192,16 +254,22 @@ function emit() {
     listeners.roster.forEach((cb) => cb(members));
     listeners.comps.forEach((cb) => cb(comps));
     listeners.config.forEach((cb) => cb(cache.config === undefined ? undefined : config));
+    const requests = shapeRequests();
+    listeners.requests.forEach((cb) => cb(requests));
   }, 40); // coalesce realtime bursts into one render
 }
 
 // PostgREST caps a select at 1000 rows — team_members alone can exceed that
 // at batch scale, so every bulk read pages.
-async function fetchAll(build) {
+// The signal ends a load that hangs. The library's own retries are off here:
+// they wait fixed times, so every open tab would come back at the same moment.
+async function fetchAll(build, signal) {
   const PAGE = 1000;
   const out = [];
   for (let from = 0; ; from += PAGE) {
-    const rows = throwIfError(await build().range(from, from + PAGE - 1));
+    let q = build().range(from, from + PAGE - 1);
+    if (signal) q = q.abortSignal(signal).retry(false);
+    const rows = throwIfError(await q);
     out.push(...rows);
     if (rows.length < PAGE) return out;
   }
@@ -209,7 +277,7 @@ async function fetchAll(build) {
 
 // Large id lists are chunked — .in() puts every id in the GET query string,
 // and an unbounded archive would eventually overflow URL limits.
-async function fetchAllIn(table, ids, orderCols) {
+async function fetchAllIn(table, ids, orderCols, signal) {
   const CHUNK = 150;
   const out = [];
   for (let i = 0; i < ids.length; i += CHUNK) {
@@ -218,43 +286,56 @@ async function fetchAllIn(table, ids, orderCols) {
       let q = supabase.from(table).select('*').in('competition_id', slice);
       orderCols.forEach((c) => { q = q.order(c); });
       return q;
-    }));
+    }, signal));
   }
   return out;
 }
 
-async function refetchAll() {
-  refetching = true;
-  pendingEvents = [];
+// Nice to have: the page works without it, so a failure is not a failed load.
+const fetchRequests = async (signal) => {
+  let q = supabase.from('team_requests').select('*').eq('status', 'pending');
+  if (signal) q = q.abortSignal(signal).retry(false);
+  const { data } = await q;
+  return data || null;
+};
+async function loadRequests() {
+  if (!upgraded()) return;
+  hold();
+  try {
+    const rows = await fetchRequests();
+    if (rows) cache.requests = new Map(rows.map((r) => [r.id, r]));
+  } finally { release(); }
+}
+
+async function refetchAll(signal) {
+  hold();
   try {
     const [memRows, compRows, cfg] = await Promise.all([
-      fetchAll(() => supabase.from('members').select('*').order('id')),
-      fetchAll(() => supabase.from('competitions').select('*').eq('archived', false).order('id')),
-      supabase.from('app_config').select('*').maybeSingle(),
+      fetchAll(() => supabase.from('members').select('*').order('id'), signal),
+      fetchAll(() => supabase.from('competitions').select('*').eq('archived', false).order('id'), signal),
+      supabase.from('app_config').select('*').abortSignal(signal).retry(false).maybeSingle().then(throwIfError),
     ]);
-    if (cfg.error) throw noteError(cfg.error);
     const compIds = compRows.map((c) => c.id);
-    const [teams, tms, ints] = await Promise.all([
-      fetchAllIn('teams', compIds, ['id']),
-      fetchAllIn('team_members', compIds, ['team_id', 'member_id']),
-      fetchAllIn('interests', compIds, ['competition_id', 'member_id']),
+    const [teams, tms, ints, reqs] = await Promise.all([
+      fetchAllIn('teams', compIds, ['id'], signal),
+      fetchAllIn('team_members', compIds, ['team_id', 'member_id'], signal),
+      fetchAllIn('interests', compIds, ['competition_id', 'member_id'], signal),
+      cfg && 'current_batch' in cfg ? fetchRequests(signal) : [],
     ]);
+    if (signal.aborted) throw new Error('timeout');
     cache.members = new Map(memRows.map((r) => [r.id, r]));
     cache.comps = new Map(compRows.map((r) => [r.id, r]));
     cache.teams = new Map(teams.map((r) => [r.id, r]));
     cache.tm = new Map(tms.map((r) => [`${r.team_id}|${r.member_id}`, r]));
     cache.interests = new Map(ints.map((r) => [`${r.competition_id}|${r.member_id}`, r]));
-    cache.config = cfg.data || null;
+    if (reqs) cache.requests = new Map(reqs.map((r) => [r.id, r]));
+    cache.config = cfg || null;
     loaded = true;
-    setProblem(null);
+    // Row security hides everything from an account it does not accept, so a
+    // load that "works" but brings back nothing at all means no access.
+    setStatus({ problem: !cfg && !memRows.length && !compRows.length ? 'blocked' : null });
   } finally {
-    // Replay events that arrived mid-fetch onto the fresh maps — their
-    // commits may postdate the SELECT snapshots.
-    refetching = false;
-    const replay = pendingEvents;
-    pendingEvents = [];
-    replay.forEach(([table, payload]) => tableHandlers[table](payload));
-    emit();
+    release();
   }
 }
 
@@ -270,7 +351,12 @@ const tableHandlers = {
   team_members: (e) => applyRow(cache.tm, e, (r) => (r.team_id && r.member_id ? `${r.team_id}|${r.member_id}` : null)),
   interests: (e) => applyRow(cache.interests, e, (r) => (r.competition_id && r.member_id ? `${r.competition_id}|${r.member_id}` : null)),
   app_config: (e) => { if (e.eventType !== 'DELETE') cache.config = e.new; },
+  team_requests: (e) => {
+    if (e.eventType !== 'DELETE' && e.new.status === 'pending') cache.requests.set(e.new.id, e.new);
+    else cache.requests.delete((e.eventType === 'DELETE' ? e.old : e.new).id);
+  },
 };
+const BOARD_TABLES = ['members', 'competitions', 'teams', 'team_members', 'interests', 'app_config'];
 function applyRow(map, e, keyOf) {
   if (e.eventType === 'DELETE') {
     const k = keyOf(e.old || {});
@@ -288,22 +374,98 @@ function applyRow(map, e, keyOf) {
   if (k) map.set(k, e.new);
 }
 
-// Events that land while a refetch is in flight are buffered and replayed
-// onto the fresh maps — otherwise a change committed between the SELECT
-// snapshots and the map swap would be lost until the next event.
-let refetching = false;
+// Events that land while a fetch is in flight are applied at once AND kept, to
+// be replayed onto the fresh maps. Otherwise a change committed between the
+// SELECT snapshots and the map swap would be lost until the next event.
+let holds = 0;
 let pendingEvents = [];
+const hold = () => { holds++; };
+const release = () => {
+  holds = Math.max(0, holds - 1);
+  if (holds) return;
+  const replay = pendingEvents;
+  pendingEvents = [];
+  replay.forEach(([table, payload]) => tableHandlers[table](payload));
+  emit();
+};
 function handleEvent(table, payload) {
-  if (refetching) { pendingEvents.push([table, payload]); return; }
+  if (holds) pendingEvents.push([table, payload]);
   tableHandlers[table](payload);
   emit();
 }
+// Our own saves go through the same door, so the screen is right straight away
+// even when the realtime connection is down. The echo from realtime is harmless.
+const localPut = (table, row) => { if (row) handleEvent(table, { eventType: 'UPDATE', new: row, old: {} }); };
+const localDrop = (table, row) => handleEvent(table, { eventType: 'DELETE', old: row });
 
-function startEngine() {
-  if (channel) return;
-  const ch = supabase.channel('casetracker-db');
+// ── Loading, with retries ────────────────────────────
+// One load at a time. A failed load tries again by itself after a growing,
+// random wait, so 150 open tabs don't all come back at the same moment.
+const LOAD_TIMEOUT = 45000;
+const random = (min, max) => min + Math.random() * (max - min);
+let inFlight = null;
+let loadTimer = null;
+let failures = 0;
+let lastLoadAt = 0;
+
+function scheduleLoad(ms) {
+  clearTimeout(loadTimer);
+  loadTimer = setTimeout(load, ms);
+}
+function load() {
+  clearTimeout(loadTimer);
+  if (inFlight) return inFlight.done;
+  const job = { abort: new AbortController() };
+  const timeout = setTimeout(() => job.abort.abort(), LOAD_TIMEOUT);
+  inFlight = job;
+  lastLoadAt = Date.now();
+  setStatus({ busy: true });
+  job.done = refetchAll(job.abort.signal).then(() => null, (e) => e).then((error) => {
+    clearTimeout(timeout);
+    if (inFlight !== job) return; // the engine stopped meanwhile
+    inFlight = null;
+    if (!error) {
+      failures = 0;
+      setStatus({ load: 'ok', busy: false });
+      openRequestChannel();
+    } else {
+      setStatus({ load: 'failed', busy: false, ...(isBlocked(error) ? { problem: 'blocked' } : {}) });
+      scheduleLoad(Math.min(60000, 4000 * 2 ** failures++) * random(0.5, 1.5));
+    }
+  });
+  return job.done;
+}
+// Everyone loses and regains the connection together, so catch up at a random
+// moment, and not again within 20 seconds of the last load.
+const catchUp = () => scheduleLoad(Math.max(random(2000, 12000), status.load === 'ok' ? lastLoadAt + 20000 - Date.now() : 0));
+
+// The "Try again" button.
+export function retryLoad() {
+  if (isDemoMode() || !channel) return Promise.resolve();
+  failures = 0;
+  return load();
+}
+// The browser says the network is back.
+export function networkBack() {
+  if (channel && (status.load === 'failed' || dropped)) scheduleLoad(random(300, 4000));
+}
+
+// ── Realtime connection ──────────────────────────────
+// supabase-js reconnects by itself and reports every failed try, so nothing
+// here may restart its timers on each report.
+const JOIN_WAIT = 1500; // how long the first load waits for the live connection
+let channel = null;
+let channelNo = 0;
+let dropped = false;
+let joined = false;
+let restarts = 0;
+let dropTimers = [];
+
+function openChannel() {
+  // A fresh name each time: an old channel that is still closing must not be reused.
+  const ch = supabase.channel(`casetracker-db-${++channelNo}`);
   channel = ch;
-  for (const table of Object.keys(tableHandlers)) {
+  for (const table of BOARD_TABLES) {
     ch.on('postgres_changes', { event: '*', schema: 'public', table }, (payload) => {
       if (ch !== channel) return; // stale channel — already torn down
       handleEvent(table, payload);
@@ -311,25 +473,72 @@ function startEngine() {
   }
   ch.subscribe((state) => {
     if (ch !== channel) return; // teardown/replacement races: ignore old channel's status
-    if (state === 'SUBSCRIBED') {
-      // (Re)connected: refetch so nothing that happened while detached is missed.
-      refetchAll().catch(() => {});
-    } else if (state === 'CHANNEL_ERROR' || state === 'TIMED_OUT') {
-      // NOT 'CLOSED' — removeChannel emits CLOSED on intentional teardown,
-      // and retrying on it would put every client in a permanent 30s
-      // reconnect/refetch loop. Real errors (e.g. the free-tier concurrent
-      // connection cap) retry with a fresh channel.
-      clearTimeout(retryTimer);
-      retryTimer = setTimeout(() => { if (ch === channel) { stopEngine(true); startEngine(); } }, 30000);
-    }
+    if (state === 'SUBSCRIBED') onJoined(); else onDropped();
   });
-  // Belt-and-braces initial load in case SUBSCRIBED is slow to arrive.
-  refetchAll().catch(() => {});
 }
-function stopEngine(restarting = false) {
-  clearTimeout(retryTimer);
-  if (channel) { supabase.removeChannel(channel); channel = null; }
-  if (!restarting) engineUsers = 0;
+// Requests have their own channel (same connection), opened only once we know
+// the table exists: asking for a missing table would break the whole channel.
+let requestChannel = null;
+function openRequestChannel() {
+  if (requestChannel || !channel || !upgraded()) return;
+  const ch = supabase.channel(`casetracker-requests-${++channelNo}`);
+  requestChannel = ch;
+  let joinedBefore = false;
+  ch.on('postgres_changes', { event: '*', schema: 'public', table: 'team_requests' }, (payload) => {
+    if (ch === requestChannel) handleEvent('team_requests', payload);
+  }).subscribe((state) => {
+    if (ch !== requestChannel || state !== 'SUBSCRIBED') return;
+    if (joinedBefore) setTimeout(() => loadRequests().catch(() => {}), random(1000, 8000)); // missed while away
+    joinedBefore = true;
+  });
+}
+function closeChannel() {
+  const old = channel;
+  channel = null; // first, so its CLOSED report is ignored
+  if (old) supabase.removeChannel(old);
+}
+function onJoined() {
+  dropTimers.forEach(clearTimeout);
+  const missedChanges = dropped || (!joined && lastLoadAt > 0);
+  const first = !joined;
+  joined = true; dropped = false; restarts = 0;
+  setStatus({ live: true });
+  if (first && !lastLoadAt) load(); // the usual path: one load, right after joining
+  else if (missedChanges) catchUp(); // changes made while we were away
+}
+function onDropped() {
+  if (dropped) return;
+  dropped = true;
+  dropTimers = [
+    setTimeout(() => setStatus({ live: false }), 8000), // say nothing about a short blip
+    setTimeout(catchUp, random(30000, 60000)), // still gone: refresh once without it
+    setTimeout(reopen, random(60000, 120000)),
+  ];
+}
+// The library gives up in a few cases (the server closed the channel). Open a
+// new one now and then, less and less often.
+function reopen() {
+  closeChannel();
+  openChannel();
+  dropTimers.push(setTimeout(() => { if (dropped) reopen(); }, Math.min(300000, 60000 * 2 ** ++restarts) * random(0.7, 1.3)));
+}
+
+function startEngine() {
+  if (channel) return;
+  lastLoadAt = 0;
+  openChannel();
+  scheduleLoad(JOIN_WAIT); // don't hold the page up if joining is slow or impossible
+}
+function stopEngine() {
+  clearTimeout(loadTimer);
+  dropTimers.forEach(clearTimeout);
+  if (inFlight) { const job = inFlight; inFlight = null; job.abort.abort(); }
+  joined = false; dropped = false; restarts = 0; failures = 0;
+  closeChannel();
+  const old = requestChannel;
+  requestChannel = null;
+  if (old) supabase.removeChannel(old);
+  setStatus({ busy: false, live: true });
 }
 function engineSub(kind, cb) {
   listeners[kind].add(cb);
@@ -342,6 +551,7 @@ function engineSub(kind, cb) {
     if (kind === 'roster') cb(shapeMembers());
     if (kind === 'comps') cb(shapeComps([...cache.comps.values()]));
     if (kind === 'config') cb(rowToConfig(cache.config ?? null));
+    if (kind === 'requests') cb(shapeRequests());
   }
   return () => {
     listeners[kind].delete(cb);
@@ -356,16 +566,23 @@ export function subscribeRoster(callback) {
   return engineSub('roster', callback);
 }
 
-export async function addMember(data) {
-  const id = genId('mem');
-  if (isDemoMode()) {
-    const member = clean({ ...data, createdAt: new Date().toISOString() });
-    const r = demo.roster(); r[id] = member; demo.saveRoster(r);
-    return { id, ...member };
+// New people join the current batch. A database that has no batch column (or
+// sets it by itself and does not let us) gets the same rows without it.
+const currentBatch = () => (isDemoMode() ? demo.config().currentBatch : cache.config?.current_batch) || '';
+async function insertMembers(list) {
+  const batch = currentBatch();
+  const rows = list.map((data) => ({ id: genId('mem'), ...memberToRow({ ...data, batch: data.batch || batch }) }));
+  let res = await supabase.from('members').insert(rows).select();
+  if (res.error && batch && (res.error.code === 'PGRST204' || /permission denied/i.test(res.error.message))) {
+    res = await supabase.from('members').insert(rows.map(({ batch: _, ...r }) => r)).select();
   }
-  const row = throwIfError(await supabase.from('members').insert({ id, ...memberToRow(data) }).select().single());
-  cache.members.set(row.id, row); emit();
-  return rowToMember(row);
+  const created = throwIfError(res);
+  created.forEach((row) => localPut('members', row));
+  return created.map(rowToMember);
+}
+
+export async function addMember(data) {
+  return (await addMembers([data]))[0];
 }
 
 export async function addMembers(list) {
@@ -373,24 +590,22 @@ export async function addMembers(list) {
   if (isDemoMode()) {
     const r = demo.roster();
     const created = list.map((data) => {
-      const id = genId('mem'); r[id] = clean({ ...data, createdAt: new Date().toISOString() });
+      const id = genId('mem');
+      r[id] = clean({ ...data, batch: data.batch || currentBatch(), createdAt: new Date().toISOString() });
       return { id, ...r[id] };
     });
     demo.saveRoster(r);
     return created;
   }
-  const rows = list.map((data) => ({ id: genId('mem'), ...memberToRow(data) }));
-  const created = throwIfError(await supabase.from('members').insert(rows).select());
-  created.forEach((row) => cache.members.set(row.id, row)); emit();
-  return created.map(rowToMember);
+  return insertMembers(list);
 }
 
 export async function updateMember(id, patch) {
   if (isDemoMode()) { const r = demo.roster(); r[id] = { ...r[id], ...clean(patch) }; demo.saveRoster(r); return; }
   // memberToRow never includes user_id/claimed_at — the claim binding is only
   // reachable through the claim RPCs (and the DB enforces that via grants).
-  const { email, ...rest } = memberToRow(patch);
-  throwIfError(await supabase.from('members').update(rest).eq('id', id));
+  const { email, batch, ...rest } = memberToRow(patch);
+  localPut('members', mustSave(throwIfError(await supabase.from('members').update(rest).eq('id', id).select())));
 }
 
 export async function deleteMember(id) {
@@ -406,18 +621,59 @@ export async function deleteMember(id) {
     return;
   }
   // FK cascades clean team_members + interests — no ghost GC needed, ever.
-  throwIfError(await supabase.from('members').delete().eq('id', id));
+  mustSave(throwIfError(await supabase.from('members').delete().eq('id', id).select('id')));
+  localDrop('members', { id });
 }
 
+// An email that an admin imported stays on the name when the account is unlinked.
+const unlinked = (row) => ({ ...row, user_id: null, claimed_at: null, email: row.email_imported ? row.email : null });
+
+// Admin: the address a name is reserved for ('' lets anyone in the batch pick it).
+export async function setMemberEmail(id, email) {
+  if (isDemoMode()) { const r = demo.roster(); r[id] = { ...r[id], email: email || undefined }; demo.saveRoster(r); return; }
+  await rpc('set_member_email', { p_member_id: id, p_email: email });
+  const row = cache.members.get(id);
+  if (row) localPut('members', { ...row, email: email || null, email_imported: !!email });
+}
+
+// Returns { ok: true } or { ok: false, message } with the reason in words.
+const CLAIM_REASONS = {
+  taken: 'Someone else has already claimed this name. If that is wrong, ask an admin to release it.',
+  missing: 'That name is no longer on the list. Search again.',
+  blocked: 'Your account can’t make changes here. Ask an admin for help.',
+  'signed-out': 'Your sign-in has run out. Reload the page and sign in again.',
+};
 export async function claimProfile(memberId) {
-  if (isDemoMode()) return { ok: true };
-  const data = throwIfError(await supabase.rpc('claim_profile', { p_member_id: memberId }));
-  return data || { ok: false, reason: 'unknown' };
+  if (isDemoMode()) {
+    const r = demo.roster();
+    Object.values(r).forEach((m) => { if (m.uid === demoUser.uid) delete m.uid; });
+    if (!r[memberId]) return { ok: false, message: CLAIM_REASONS.missing };
+    r[memberId] = { ...r[memberId], uid: demoUser.uid, claimedAt: new Date().toISOString() };
+    demo.saveRoster(r);
+    return { ok: true };
+  }
+  const res = (await rpc('claim_profile', { p_member_id: memberId })) || {};
+  if (!res.ok) {
+    return { ok: false, message: res.message || CLAIM_REASONS[res.reason] || 'Could not link you to that name. Please try again.' };
+  }
+  const { data: row } = await supabase.from('members').select('*').eq('id', memberId).maybeSingle();
+  if (row) {
+    for (const m of [...cache.members.values()]) {
+      if (m.user_id && m.user_id === row.user_id && m.id !== row.id) localPut('members', unlinked(m));
+    }
+    localPut('members', row);
+  }
+  return { ok: true };
 }
 
 export async function releaseProfile(memberId) {
-  if (isDemoMode()) return;
-  throwIfError(await supabase.rpc('release_profile', { p_member_id: memberId }));
+  if (isDemoMode()) {
+    const r = demo.roster(); delete r[memberId]?.uid; demo.saveRoster(r);
+    return;
+  }
+  await rpc('release_profile', { p_member_id: memberId });
+  const row = cache.members.get(memberId);
+  if (row) localPut('members', unlinked(row));
 }
 
 // ── Config / admins ──────────────────────────────────
@@ -427,17 +683,24 @@ export function subscribeConfig(callback) {
 }
 
 async function patchConfig(fn) {
-  if (isDemoMode()) return; // demo /admin is a preview — config writes no-op
+  if (isDemoMode()) {
+    const c = demo.config();
+    const row = fn({ admin_emails: c.adminEmails, banned: c.banned, dismissed_seed_keys: c.dismissedSeedKeys });
+    demo.saveConfig({ ...c, ...clean({
+      adminEmails: row.admin_emails, banned: row.banned, dismissedSeedKeys: row.dismissed_seed_keys,
+      emailPattern: row.email_pattern, minClientVersion: row.min_client_version,
+    }) });
+    return;
+  }
   const fresh = throwIfError(await supabase.from('app_config').select('*').maybeSingle());
-  if (!fresh) throw new Error('app_config not bootstrapped — run the migration script');
-  throwIfError(await supabase.from('app_config').update(fn(fresh)).eq('id', true));
+  if (!fresh) throw plainError('The app is not set up yet. Run the setup script in the README first.');
+  localPut('app_config', mustSave(throwIfError(await supabase.from('app_config').update(fn(fresh)).eq('id', true).select())));
 }
-export const updateConfig = (patch) => {
-  if (isDemoMode()) return Promise.resolve();
-  return patchConfig(() => clean({
-    email_pattern: patch.emailPattern, min_client_version: patch.minClientVersion,
-  }));
-};
+export const updateConfig = (patch) => patchConfig(() => clean({
+  email_pattern: patch.emailPattern,
+  // Asking for a version newer than this build would lock everyone out.
+  min_client_version: patch.minClientVersion === undefined ? undefined : Math.min(APP_VERSION, patch.minClientVersion),
+}));
 export const addAdminEmail = (email) =>
   patchConfig((c) => ({ admin_emails: [...new Set([...(c.admin_emails || []), email.toLowerCase()])] }));
 export const removeAdminEmail = (email) =>
@@ -448,6 +711,24 @@ export const setBanned = (uid, on) =>
   }));
 const addDismissedSeedKey = (seedKey) =>
   patchConfig((c) => ({ dismissed_seed_keys: [...new Set([...(c.dismissed_seed_keys || []), seedKey])] }));
+
+// Admin: name the present batch (the first time) or move on to the next one.
+// The database does it in one go: people without a batch get the name of the one
+// that is ending, so they don't show up in the new list.
+// Returns what it did, e.g. { archived: 12 }.
+export async function startNewBatch(name) {
+  if (isDemoMode()) {
+    const { currentBatch: old } = demo.config();
+    const r = demo.roster();
+    if (old) Object.values(r).forEach((m) => { if (!m.batch) m.batch = old; });
+    demo.saveRoster(r);
+    demo.saveConfig({ ...demo.config(), currentBatch: name });
+    return {};
+  }
+  const res = await rpc('start_new_batch', { p_batch: name });
+  await load();
+  return res || {};
+}
 
 export const isAdminUser = (user, config) => {
   if (!user) return false;
@@ -469,17 +750,15 @@ export function subscribeCompetitions(callback) {
 // One-time fetch of the archive — only when someone opens it.
 export async function fetchArchivedCompetitions() {
   if (isDemoMode()) return demo.comps().filter((c) => c.archived);
-  try {
-    const comps = await fetchAll(() => supabase.from('competitions').select('*').eq('archived', true).order('id'));
-    if (!comps.length) return [];
-    const ids = comps.map((c) => c.id);
-    const [teams, tms, ints] = await Promise.all([
-      fetchAllIn('teams', ids, ['id']),
-      fetchAllIn('team_members', ids, ['team_id', 'member_id']),
-      fetchAllIn('interests', ids, ['competition_id', 'member_id']),
-    ]);
-    return shapeFetched(comps, teams, tms, ints);
-  } catch { return []; }
+  const comps = await fetchAll(() => supabase.from('competitions').select('*').eq('archived', true).order('id'));
+  if (!comps.length) return [];
+  const ids = comps.map((c) => c.id);
+  const [teams, tms, ints] = await Promise.all([
+    fetchAllIn('teams', ids, ['id']),
+    fetchAllIn('team_members', ids, ['team_id', 'member_id']),
+    fetchAllIn('interests', ids, ['competition_id', 'member_id']),
+  ]);
+  return shapeFetched(comps, teams, tms, ints);
 }
 function shapeFetched(compRows, teamRows, tmRows, intRows) {
   const saveTeams = cache.teams, saveTm = cache.tm, saveInts = cache.interests;
@@ -491,28 +770,52 @@ function shapeFetched(compRows, teamRows, tmRows, intRows) {
   } finally { cache.teams = saveTeams; cache.tm = saveTm; cache.interests = saveInts; }
 }
 
+const fetchCompetitionRows = async (id) => {
+  const [comp, teams, tms, ints] = await Promise.all([
+    supabase.from('competitions').select('*').eq('id', id).maybeSingle(),
+    supabase.from('teams').select('*').eq('competition_id', id),
+    supabase.from('team_members').select('*').eq('competition_id', id),
+    supabase.from('interests').select('*').eq('competition_id', id),
+  ]);
+  return [throwIfError(comp), throwIfError(teams), throwIfError(tms), throwIfError(ints)];
+};
+// null = it does not exist. A failed fetch throws.
 export async function getCompetition(id) {
   if (isDemoMode()) return demo.comps().find((c) => c.id === id) || null;
+  const [comp, teams, tms, ints] = await fetchCompetitionRows(id);
+  return comp ? shapeFetched([comp], teams, tms, ints)[0] : null;
+}
+
+// The newest teams of one competition, straight from the database, for
+// anything that is worked out from who is where (auto-balance, shuffle).
+export async function refreshCompetition(id) {
+  if (isDemoMode() || !cache.comps.has(id)) return getCompetition(id);
+  hold();
   try {
-    const comp = throwIfError(await supabase.from('competitions').select('*').eq('id', id).maybeSingle());
+    const [comp, teams, tms, ints] = await fetchCompetitionRows(id);
     if (!comp) return null;
-    const [teams, tms, ints] = await Promise.all([
-      supabase.from('teams').select('*').eq('competition_id', id),
-      supabase.from('team_members').select('*').eq('competition_id', id),
-      supabase.from('interests').select('*').eq('competition_id', id),
-    ]);
-    return shapeFetched([comp], throwIfError(teams), throwIfError(tms), throwIfError(ints))[0] || null;
-  } catch { return null; }
+    const swap = (map, rows, keyOf) => {
+      for (const [k, r] of map) if (r.competition_id === id) map.delete(k);
+      rows.forEach((r) => map.set(keyOf(r), r));
+    };
+    cache.comps.set(id, comp);
+    swap(cache.teams, teams, (r) => r.id);
+    swap(cache.tm, tms, (r) => `${r.team_id}|${r.member_id}`);
+    swap(cache.interests, ints, (r) => `${r.competition_id}|${r.member_id}`);
+    return shapeComps([comp])[0];
+  } finally { release(); }
 }
 
 // Live single-comp view for comps outside the live cache (archive deep
 // links): its own filtered realtime channel + refetch per change.
-export function subscribeCompetition(id, callback) {
+export function subscribeCompetition(id, callback, onError = () => {}) {
   if (isDemoMode()) {
     return demo.sub('comps', (all) => callback(all.find((c) => c.id === id) || null), demo.comps);
   }
   let cancelled = false;
-  const refresh = () => { getCompetition(id).then((c) => { if (!cancelled) callback(c); }); };
+  const refresh = () => {
+    getCompetition(id).then((c) => { if (!cancelled) callback(c); }, (e) => { if (!cancelled) onError(e); });
+  };
   const ch = supabase.channel(`comp-${id}`)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'competitions', filter: `id=eq.${id}` }, refresh)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'teams', filter: `competition_id=eq.${id}` }, refresh)
@@ -544,9 +847,10 @@ export async function reconcileSeedCompetitions(existing, dismissedSeedKeys = []
     !dismissed.has(s.seedKey) && !(s.deadline && s.deadline < today) && !match(s));
   if (!missing.length) return;
   try {
-    const rows = missing.map(({ id, ...s }) => ({ id: `seed_${s.seedKey}`, ...compToRow({ ...s, archived: false }) }));
-    const { error } = await supabase.from('competitions').upsert(rows, { onConflict: 'seed_key', ignoreDuplicates: true });
-    if (error && classify(error) !== 'blocked') noteError(error); // a blocked opportunistic seed write is not a user problem
+    // The database lets a student add 20 rows at a time; the next visitor adds the rest.
+    const rows = missing.slice(0, 20).map(({ id, ...s }) => ({ id: `seed_${s.seedKey}`, ...compToRow({ ...s, archived: false }) }));
+    // Opportunistic: if it fails, the next person who opens the app tries again.
+    await supabase.from('competitions').upsert(rows, { onConflict: 'seed_key', ignoreDuplicates: true });
   } catch { /* opportunistic */ }
 }
 
@@ -559,18 +863,19 @@ export async function addCompetition(data) {
   const id = genId('comp');
   const row = throwIfError(await supabase.from('competitions')
     .insert({ id, ...compToRow({ ...data, archived: false }) }).select().single());
-  cache.comps.set(row.id, row); emit();
+  localPut('competitions', row);
   return { ...rowToComp(row) };
 }
 
 export async function updateCompetition(id, data) {
   if (isDemoMode()) { demo.patchComp(id, (c) => ({ ...c, ...clean(data) })); return; }
-  throwIfError(await supabase.from('competitions').update(compToRow(data)).eq('id', id));
+  localPut('competitions', mustSave(throwIfError(await supabase.from('competitions').update(compToRow(data)).eq('id', id).select())));
 }
 
 export async function deleteCompetition(id, { seedKey, canTombstone } = {}) {
   if (isDemoMode()) { demo.saveComps(demo.comps().filter((c) => c.id !== id)); return; }
-  throwIfError(await supabase.from('competitions').delete().eq('id', id)); // teams/interests cascade
+  mustSave(throwIfError(await supabase.from('competitions').delete().eq('id', id).select('id'))); // teams/interests cascade
+  localDrop('competitions', { id });
   if (seedKey && canTombstone) await addDismissedSeedKey(seedKey).catch(() => {});
 }
 
@@ -583,11 +888,15 @@ export async function setInterest(compId, memberId, interested) {
     });
     return;
   }
+  const row = { competition_id: compId, member_id: memberId };
   if (interested) {
     throwIfError(await supabase.from('interests')
-      .upsert({ competition_id: compId, member_id: memberId }, { onConflict: 'competition_id,member_id', ignoreDuplicates: true }));
+      .upsert(row, { onConflict: 'competition_id,member_id', ignoreDuplicates: true }));
+    localPut('interests', row);
   } else {
-    throwIfError(await supabase.from('interests').delete().match({ competition_id: compId, member_id: memberId }));
+    const gone = throwIfError(await supabase.from('interests').delete().match(row).select('member_id'));
+    if (!gone.length && cache.interests.has(`${compId}|${memberId}`)) mustSave(gone);
+    localDrop('interests', row);
   }
 }
 
@@ -595,13 +904,13 @@ export async function setInterest(compId, memberId, interested) {
 export async function addTeam(compId, data) {
   const tid = genId('team');
   if (isDemoMode()) {
-    const team = { memberIds: [], registered: false, round: 0, result: '', locked: false, leadId: '', notes: '', ...clean(data), createdAt: new Date().toISOString() };
+    const team = { memberIds: [], registered: false, round: 0, result: '', locked: false, leadId: '', notes: '', openJoin: false, createdBy: demoUser.uid, ...clean(data), createdAt: new Date().toISOString() };
     demo.patchComp(compId, (c) => { c.teams[tid] = team; return c; });
     return { id: tid, competitionId: compId, ...team };
   }
   const row = throwIfError(await supabase.from('teams')
     .insert({ id: tid, competition_id: compId, ...teamPatchToRow(data) }).select().single());
-  cache.teams.set(row.id, row); emit();
+  localPut('teams', row);
   return { id: row.id, competitionId: compId, ...rowToTeam(row), memberIds: [] };
 }
 
@@ -610,7 +919,7 @@ export async function updateTeam(compId, teamId, patch) {
     demo.patchComp(compId, (c) => { c.teams[teamId] = { ...c.teams[teamId], ...clean(patch) }; return c; });
     return;
   }
-  throwIfError(await supabase.from('teams').update(teamPatchToRow(patch)).eq('id', teamId));
+  localPut('teams', mustSave(throwIfError(await supabase.from('teams').update(teamPatchToRow(patch)).eq('id', teamId).select())));
 }
 
 export async function deleteTeam(compId, teamId) {
@@ -618,36 +927,136 @@ export async function deleteTeam(compId, teamId) {
     demo.patchComp(compId, (c) => { delete c.teams[teamId]; return c; });
     return;
   }
-  throwIfError(await supabase.from('teams').delete().eq('id', teamId)); // memberships cascade
+  mustSave(throwIfError(await supabase.from('teams').delete().eq('id', teamId).select('id'))); // memberships cascade
+  localDrop('teams', { id: teamId });
 }
 
-// Atomic move — the RPC locks the target team (capacity) and the DB's unique
-// constraint guarantees one-team-per-person-per-comp even under races.
+// Show a finished move at once: one team per person per competition.
+function moveLocally(compId, memberId, targetTeamId) {
+  for (const tm of [...cache.tm.values()]) {
+    if (tm.competition_id === compId && tm.member_id === memberId && tm.team_id !== targetTeamId && !cache.teams.get(tm.team_id)?.locked) {
+      localDrop('team_members', tm);
+      const old = cache.teams.get(tm.team_id);
+      if (old?.lead_id === memberId) localPut('teams', { ...old, lead_id: '' });
+    }
+  }
+  if (targetTeamId && !cache.tm.has(`${targetTeamId}|${memberId}`)) {
+    localPut('team_members', { team_id: targetTeamId, competition_id: compId, member_id: memberId, created_at: new Date().toISOString() });
+  }
+}
+
+const MOVE_REASONS = {
+  full: 'That team is full.',
+  locked: 'That team is locked.',
+  missing: 'That team no longer exists.',
+};
+
+// Moving other people around (the board). Atomic move — the RPC locks the target
+// team (capacity) and the DB's unique constraint guarantees
+// one-team-per-person-per-comp even under races.
 export async function moveMemberToTeam(compId, memberId, targetTeamId) {
   if (isDemoMode()) {
     let result = { ok: true };
     demo.patchComp(compId, (c) => {
       const max = c.teamSize || 0;
+      const target = targetTeamId ? c.teams[targetTeamId] : null;
+      const inLocked = Object.entries(c.teams).some(([tid, t]) => tid !== targetTeamId && t.locked && t.memberIds?.includes(memberId));
+      if (targetTeamId && !target) result = { ok: false, reason: 'missing' };
+      else if (target?.locked || inLocked) result = { ok: false, reason: 'locked' };
+      else if (target && max > 0 && (target.memberIds?.length || 0) >= max && !target.memberIds.includes(memberId)) result = { ok: false, reason: 'full' };
+      if (!result.ok) return c;
       Object.entries(c.teams).forEach(([tid, t]) => {
-        if (tid !== targetTeamId && t.memberIds?.includes(memberId) && !t.locked) {
+        if (tid !== targetTeamId && t.memberIds?.includes(memberId)) {
           c.teams[tid] = { ...t, memberIds: t.memberIds.filter((m) => m !== memberId), leadId: t.leadId === memberId ? '' : t.leadId };
         }
       });
-      if (targetTeamId) {
-        const t = c.teams[targetTeamId];
-        if (!t) result = { ok: false, reason: 'missing' };
-        else if (t.locked) result = { ok: false, reason: 'locked' };
-        else if (max > 0 && (t.memberIds?.length || 0) >= max && !t.memberIds.includes(memberId)) result = { ok: false, reason: 'full' };
-        else if (!t.memberIds?.includes(memberId)) c.teams[targetTeamId] = { ...t, memberIds: [...(t.memberIds || []), memberId] };
-      }
+      if (target && !target.memberIds?.includes(memberId)) c.teams[targetTeamId] = { ...target, memberIds: [...(target.memberIds || []), memberId] };
       return c;
     });
     return result;
   }
-  const data = throwIfError(await supabase.rpc('move_member_to_team', {
+  const data = (await rpc('move_member_to_team', {
     p_comp: compId, p_member: memberId, p_target: targetTeamId || null,
-  }));
-  return data || { ok: false, reason: 'unknown' };
+  })) || { ok: false, reason: 'unknown' };
+  if (data.ok) moveLocally(compId, memberId, targetTeamId);
+  return data;
+}
+
+// The team functions answer { ok: false, reason, message } when they refuse.
+const refused = (res) => Object.assign(
+  plainError(res?.message || MOVE_REASONS[res?.reason] || 'That didn’t work. Please try again.'), { reason: res?.reason },
+);
+
+// Joining goes straight in when the team is empty or open to anyone. Otherwise
+// you ask, and the team answers.
+export const mustAsk = (team) => team.openJoin === false && !!team.memberIds?.length;
+
+// Students joining and leaving by themselves. The database acts on the
+// signed-in person's own profile. On a database without these functions, the
+// board's move does the same job.
+async function moveMe(fn, compId, teamId, meId) {
+  const target = fn === 'join_team' ? teamId : null;
+  if (isDemoMode()) {
+    const team = demo.comps().find((c) => c.id === compId)?.teams[teamId];
+    if (target && team && !team.memberIds?.includes(meId) && mustAsk(team)) {
+      throw refused({ reason: 'ask-first', message: `${team.name} wants people to ask first.` });
+    }
+  } else if (upgraded()) {
+    try {
+      const res = await rpc(fn, { p_team_id: teamId });
+      if (res?.ok === false) throw refused(res);
+      moveLocally(compId, meId, target);
+      loadRequests().catch(() => {}); // joining a team lets you see who asked it
+      return;
+    } catch (e) { if (!isMissing(e)) throw e; }
+  }
+  const res = await moveMemberToTeam(compId, meId, target);
+  if (!res.ok) throw refused(res);
+  if (isDemoMode() && target) demo.saveRequests(demo.requests().filter((r) => !(r.memberId === meId && r.compId === compId)));
+}
+export const joinTeam = (compId, teamId, meId) => moveMe('join_team', compId, teamId, meId);
+export const leaveTeam = (compId, teamId, meId) => moveMe('leave_team', compId, teamId, meId);
+
+// ── Asking to join ───────────────────────────────────
+export function subscribeRequests(callback) {
+  if (isDemoMode()) return demo.sub('requests', callback, demo.requests);
+  return engineSub('requests', callback);
+}
+export async function requestToJoin(compId, teamId, meId, message = '') {
+  const now = new Date().toISOString();
+  if (isDemoMode()) {
+    const rest = demo.requests().filter((r) => !(r.teamId === teamId && r.memberId === meId));
+    demo.saveRequests([...rest, { id: genId('req'), compId, teamId, memberId: meId, direction: 'request', message, createdAt: now }]);
+    return;
+  }
+  const res = await rpc('request_to_join', { p_team_id: teamId, p_message: message });
+  if (!res?.ok) throw refused(res);
+  if (res.id) localPut('team_requests', { id: res.id, team_id: teamId, member_id: meId, direction: 'request', message, status: 'pending', created_at: now });
+}
+// A request that someone else has just answered or withdrawn: show that.
+const settle = (request, res) => {
+  if (!res?.ok) {
+    if (['missing', 'closed'].includes(res?.reason)) localDrop('team_requests', { id: request.id });
+    throw refused(res);
+  }
+  localDrop('team_requests', { id: request.id });
+};
+export async function cancelRequest(request) {
+  if (isDemoMode()) { demo.saveRequests(demo.requests().filter((r) => r.id !== request.id)); return; }
+  settle(request, await rpc('cancel_team_request', { p_id: request.id }));
+}
+// The team says yes or no. Yes also moves the person out of their old team.
+export async function answerRequest(compId, request, accept) {
+  if (isDemoMode()) {
+    if (accept) {
+      const res = await moveMemberToTeam(compId, request.memberId, request.teamId);
+      if (!res.ok) throw refused(res);
+    }
+    demo.saveRequests(demo.requests().filter((r) => (accept ? r.memberId !== request.memberId || r.compId !== compId : r.id !== request.id)));
+    return;
+  }
+  settle(request, await rpc('answer_team_request', { p_id: request.id, p_accept: accept }));
+  if (accept) moveLocally(compId, request.memberId, request.teamId);
 }
 
 export async function applyTeamAssignments(compId, { assignments = {}, newTeams = [], clearLeads = false }) {
@@ -664,15 +1073,17 @@ export async function applyTeamAssignments(compId, { assignments = {}, newTeams 
     });
     return;
   }
-  throwIfError(await supabase.rpc('apply_team_assignments', {
+  await rpc('apply_team_assignments', {
     p_comp: compId, p_assignments: assignments, p_new_teams: newTeams, p_clear_leads: clearLeads,
-  }));
+  });
+  await refreshCompetition(compId).catch(() => {}); // saved; realtime will show it otherwise
 }
 
 // Admin: merge duplicate people (one transaction in the DB).
 export async function mergeMembers(loserId, keeperId) {
-  if (isDemoMode()) return;
-  throwIfError(await supabase.rpc('merge_members', { p_loser: loserId, p_keeper: keeperId }));
+  if (isDemoMode()) throw plainError('Merging is not available in demo mode.');
+  await rpc('merge_members', { p_loser: loserId, p_keeper: keeperId });
+  await load();
 }
 
 // ── Add-by-link (request queue) ──────────────────────
@@ -681,6 +1092,12 @@ export async function mergeMembers(loserId, keeperId) {
 export async function queueLinkRequest(url) {
   if (isDemoMode()) throw new Error('offline');
   throwIfError(await supabase.from('sync_requests').insert({ url }));
+}
+// Admin: links the sync could not read, newest first.
+export async function fetchFailedRequests() {
+  if (isDemoMode()) return [];
+  return throwIfError(await supabase.from('sync_requests').select('*').eq('status', 'error')
+    .order('requested_at', { ascending: false }).limit(50));
 }
 // Back-compat alias for the original Unstop-only entry point.
 export const queueUnstopRequest = queueLinkRequest;

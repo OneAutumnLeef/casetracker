@@ -95,6 +95,19 @@ try {
 const today = isoToday();
 const cutoff = daysAgoIso(30);
 let closed = 0, archived = 0;
+// Anyone can edit the dates, so a wrong one could make a live competition
+// vanish for everybody. Whatever a person re-dated in the last 14 days stays.
+const redated = new Set();
+try {
+  const since = new Date(Date.now() - 14 * 86400000).toISOString();
+  for (const column of ['deadline', 'timeline']) {
+    const edits = await fetchAllRows(() => supa.from('audit_log').select('id, row_id')
+      .eq('table_name', 'competitions').not('actor', 'is', null).contains('changed', [column])
+      .gte('at', since).order('id'));
+    for (const r of edits) redated.add(r.row_id);
+  }
+} catch (e) { console.log(`date edits not checked: ${e?.message || e}`); } // no audit log before the December migration
+let kept = 0;
 for (const r of existing) {
   if (r.archived) continue;
   const end = endDateOf(r);
@@ -103,7 +116,7 @@ for (const r of existing) {
     const status = statusFor(r, today);
     if (status !== r.status) patch.status = status;
   }
-  if (end && end < cutoff) patch.archived = true;
+  if (end && end < cutoff) { if (redated.has(r.id)) kept++; else patch.archived = true; }
   if (!Object.keys(patch).length) continue;
   const { error } = await supa.from('competitions').update(patch).eq('id', r.id);
   if (error) { console.log(`housekeeping skipped ${r.id}: ${error.message}`); continue; }
@@ -119,7 +132,7 @@ const { data: gcRows } = await supa.from('sync_requests')
   .select('id');
 const gcReqs = gcRows?.length || 0;
 
-console.log(`Full sync done — queue:${queued} (${queueErr} err) · added:${added} · updated:${updated} · unchanged:${unchanged} · closed:${closed} · archived:${archived} · reqGC:${gcReqs}`);
+console.log(`Full sync done — queue:${queued} (${queueErr} err) · added:${added} · updated:${updated} · unchanged:${unchanged} · closed:${closed} · archived:${archived} · kept after a date edit:${kept} · reqGC:${gcReqs}`);
 if (syncError) {
   console.error(`Unstop sync failed: ${syncError?.message || syncError}`);
   process.exit(1);

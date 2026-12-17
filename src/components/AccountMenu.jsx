@@ -9,7 +9,7 @@ import MemberCombobox from './MemberCombobox';
 // Replaces the old anyone-can-be-anyone <select>: you are your claimed
 // profile; only admins can "view as" someone else.
 export default function AccountMenu({ onClaim }) {
-  const { user, me, isAdmin, members, viewMemberId, setViewMember } = useAppData();
+  const { user, me, isAdmin, allMembers, viewMemberId, setViewMember } = useAppData();
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
 
@@ -43,21 +43,21 @@ export default function AccountMenu({ onClaim }) {
             <Link to={`/member/${me.id}`} className="account-item" onClick={() => setOpen(false)}>
               <BadgeCheck size={15} /> My profile
             </Link>
-          ) : !user.isDemo && (
+          ) : (
             <button className="account-item strong" onClick={() => { setOpen(false); onClaim(); }}>
-              <UserPlus2 size={15} /> Link my roster entry
+              <UserPlus2 size={15} /> Find my name
             </button>
           )}
-          {me && !user.isDemo && (
+          {me && (
             <button className="account-item" onClick={() => { setOpen(false); onClaim(); }}>
-              <UserCircle2 size={15} /> Switch profile
+              <UserCircle2 size={15} /> This isn’t me
             </button>
           )}
 
           {isAdmin && (
             <div className="account-viewas">
               <span className="account-label"><Eye size={13} /> View as (admin)</span>
-              <MemberCombobox members={members} value={viewingAsOther ? viewMemberId : ''} onChange={setViewMember} placeholder="Everyone / search…" />
+              <MemberCombobox members={allMembers} value={viewingAsOther ? viewMemberId : ''} onChange={setViewMember} placeholder="Everyone / search…" />
             </div>
           )}
 

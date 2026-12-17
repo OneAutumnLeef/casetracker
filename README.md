@@ -13,7 +13,7 @@ same data live.
 - **Admin** — manage admins, release claims, ban accounts, merge duplicate people, set the institute email pattern, force stale clients to update, export the roster.
 
 ## Tech
-React + Vite · React Router · **Supabase** (Postgres + RLS, Google OAuth, Realtime) · @dnd-kit. GitHub Actions run the Unstop sync and encrypted backups. See **[SCALING.md](SCALING.md)** for the architecture and free-tier math.
+React + Vite · React Router · **Supabase** (Postgres + RLS, Google OAuth, Realtime) · @dnd-kit. GitHub Actions run the Unstop sync and encrypted backups. See **[SCALING.md](SCALING.md)** for the architecture and free-tier math, **[supabase/CONTRACT.md](supabase/CONTRACT.md)** for what the app may read, write and call, and **[HANDOVER.md](HANDOVER.md)** if you are next year's admin.
 
 ## Run locally
 ```bash

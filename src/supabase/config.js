@@ -15,5 +15,8 @@ export const supabase = isConfigured
         autoRefreshToken: true,
         detectSessionInUrl: true,
       },
+      // Reconnect after a growing, random wait. With the library's fixed waits
+      // every open tab would come back in the same second after an outage.
+      realtime: { reconnectAfterMs: (tries) => Math.min(30000, 1000 * 2 ** (tries - 1)) * (0.5 + Math.random()) },
     })
   : null;

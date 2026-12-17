@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import Modal from './Modal';
-import { addCompetition, updateCompetition } from '../supabase/services';
+import { addCompetition, updateCompetition, errorText } from '../supabase/services';
 import { EVENT_TYPE_KEYS, eventType } from '../utils';
 
 const STATUS_OPTIONS = [
@@ -28,14 +28,16 @@ export default function CompetitionFormModal({ competition, onClose, onSaved }) 
     rounds: competition?.rounds ?? '',
     deadline: competition?.deadline || '',
     prize: competition?.prize || '',
-    regFee: competition?.regFee || 'Free',
+    regFee: editing ? competition.regFee || '' : 'Free',
     eligibility: competition?.eligibility || '',
     tags: (competition?.tags || []).join(', '),
     status: competition?.status || 'upcoming',
     isIndividual: competition?.isIndividual || false,
+    unconfirmed: competition?.unconfirmed || false,
   });
   const [timeline, setTimeline] = useState(() => (competition?.timeline || []).map((e) => ({ ...e })));
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
   const set = (k, v) => setForm((p) => ({ ...p, [k]: v }));
 
   const setRow = (i, k, v) => setTimeline((rows) => rows.map((r, idx) => (idx === i ? { ...r, [k]: v } : r)));
@@ -45,6 +47,7 @@ export default function CompetitionFormModal({ competition, onClose, onSaved }) 
   const handleSave = async () => {
     if (!form.name.trim()) return;
     setSaving(true);
+    setError('');
     const min = Number(form.teamSizeMin) || 0;
     const max = Number(form.teamSize) || 0;
     const label = form.teamSizeLabel.trim() || (min && max && min !== max ? `${min}–${max}` : String(max || min || '')) || '';
@@ -64,7 +67,10 @@ export default function CompetitionFormModal({ competition, onClose, onSaved }) 
       const result = editing ? await updateCompetition(competition.id, payload) : await addCompetition(payload);
       onSaved?.(result);
       onClose();
-    } catch (e) { console.error(e); setSaving(false); }
+    } catch (e) {
+      setError(errorText(e));
+      setSaving(false);
+    }
   };
 
   return (
@@ -135,7 +141,7 @@ export default function CompetitionFormModal({ competition, onClose, onSaved }) 
         <div className="form-row">
           <div className="form-group">
             <label className="form-label">Registration fee</label>
-            <input className="form-input" placeholder="Free" value={form.regFee} onChange={(e) => set('regFee', e.target.value)} />
+            <input className="form-input" placeholder="Not known" value={form.regFee} onChange={(e) => set('regFee', e.target.value)} />
           </div>
           <div className="form-group">
             <label className="form-label">Status</label>
@@ -157,15 +163,19 @@ export default function CompetitionFormModal({ competition, onClose, onSaved }) 
           <input type="checkbox" checked={form.isIndividual} onChange={(e) => set('isIndividual', e.target.checked)} />
           <span>Individual participation (no teams)</span>
         </label>
+        <label className="checkbox-row">
+          <input type="checkbox" checked={form.unconfirmed} onChange={(e) => set('unconfirmed', e.target.checked)} />
+          <span>Details still need checking (shows an “unconfirmed” label)</span>
+        </label>
 
         <div className="form-group">
           <label className="form-label">Timeline (start → finish)</label>
-          <p className="muted sm" style={{ marginBottom: 4 }}>Add each milestone. Dated ones appear on the Calendar; leave date blank for "TBA".</p>
+          <p className="muted sm" style={{ marginBottom: 4 }}>Add each step. Steps with a date show up on the Calendar. Leave the date empty if it isn’t known yet.</p>
           <div className="tl-editor">
             {timeline.map((r, i) => (
               <div key={i} className="tl-edit-row">
                 <span className="tl-edit-dot" style={{ background: eventType(r.type).color }} />
-                <input className="form-input slim" placeholder="Milestone (e.g. Round 1 — Quiz)" value={r.label} onChange={(e) => setRow(i, 'label', e.target.value)} />
+                <input className="form-input slim" placeholder="Step (e.g. Round 1: Quiz)" value={r.label} onChange={(e) => setRow(i, 'label', e.target.value)} />
                 <input className="form-input slim tl-edit-date" type="date" value={r.date} onChange={(e) => setRow(i, 'date', e.target.value)} />
                 <select className="form-input slim tl-edit-type" value={r.type} onChange={(e) => setRow(i, 'type', e.target.value)}>
                   {EVENT_TYPE_KEYS.map((k) => <option key={k} value={k}>{eventType(k).label}</option>)}
@@ -178,6 +188,7 @@ export default function CompetitionFormModal({ competition, onClose, onSaved }) 
         </div>
       </div>
       <div className="modal-actions">
+        {error && <p className="form-error" role="alert">{error}</p>}
         <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
         <button className="btn btn-primary" onClick={handleSave} disabled={saving || !form.name.trim()}>
           {saving ? 'Saving…' : editing ? 'Save changes' : 'Add competition'}

@@ -1,11 +1,12 @@
 import { useState, useEffect, useMemo, useRef, createContext, useContext } from 'react';
-import { Routes, Route, NavLink, useLocation } from 'react-router-dom';
+import { Routes, Route, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
-  subscribeRoster, subscribeCompetitions, subscribeConfig, subscribeStatus, clearProblem,
+  subscribeRoster, subscribeCompetitions, subscribeConfig, subscribeRequests, subscribeStatus, retryLoad, networkBack,
   reconcileSeedCompetitions, allTeamsOf, claimProfile, isDemoMode, demoUser, isAdminUser, APP_VERSION,
 } from './supabase/services';
-import { subscribeAuth, emailAllowed, signOutUser, ALLOWED_EMAIL_DOMAIN } from './supabase/auth';
-import { Menu, X, WifiOff, ShieldAlert, HardDrive, RefreshCw } from 'lucide-react';
+import { subscribeAuth, takeReturnPath, emailAllowed, signOutUser, ALLOWED_EMAIL_DOMAIN } from './supabase/auth';
+import { inBatch } from './utils';
+import { Menu, X, WifiOff, ShieldAlert, HardDrive, RefreshCw, CloudOff } from 'lucide-react';
 import Dashboard from './pages/Dashboard';
 import MembersPage from './pages/MembersPage';
 import CompetitionPage from './pages/CompetitionPage';
@@ -30,10 +31,13 @@ const NAV = [
 
 export default function App() {
   const [user, setUser] = useState(undefined); // undefined = auth still resolving
-  const [members, setMembers] = useState([]);
+  const [allMembers, setAllMembers] = useState([]); // every batch
   const [competitions, setCompetitions] = useState([]);
   const [config, setConfig] = useState(undefined); // undefined = loading, null = not bootstrapped
-  const [status, setStatus] = useState({ mode: 'live', problem: null });
+  const [requests, setRequests] = useState([]); // open requests to join, mine and my teams'
+  const [status, setStatus] = useState({ mode: 'live', problem: null, load: 'loading', busy: false, live: true });
+  const [unreachable, setUnreachable] = useState(false); // saved sign-in, but no server to renew it
+  const [slow, setSlow] = useState(false); // still nothing on screen after a while
   const [online, setOnline] = useState(navigator.onLine);
   const [loading, setLoading] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -42,24 +46,37 @@ export default function App() {
   const [claimDismissed, setClaimDismissed] = useState(() => sessionStorage.getItem('ct_claimDismissed') === '1');
   const [viewAsId, setViewAsId] = useState(''); // admin-only "view as" override
   const [paused, setPaused] = useState(false); // listener hygiene: detach when tab hidden
-  const [retryNonce, setRetryNonce] = useState(0); // banner "Retry" → resubscribe
   const [, setTick] = useState(0); // heartbeat → keeps relative dates fresh
   const seededRef = useRef(false);
   const autoClaimTried = useRef(false);
   const location = useLocation();
+  const navigate = useNavigate();
 
   useEffect(() => { setMobileOpen(false); }, [location]);
 
   // ── Auth ───────────────────────────────────────────
   useEffect(() => {
     if (isDemoMode()) { setUser(demoUser); return; }
-    return subscribeAuth((u) => setUser(u || null));
+    return subscribeAuth((u) => {
+      setUnreachable(u === undefined);
+      // The library reports the same sign-in again on every tab switch and
+      // token refresh. Keep the old object then, so nothing reloads.
+      setUser((old) => (old && u && old.uid === u.uid && old.email === u.email && old.displayName === u.displayName ? old : u));
+    });
   }, []);
+  const uid = user?.uid;
+
+  // Back from Google: open the page the person was going to.
+  useEffect(() => {
+    if (!uid || isDemoMode()) return;
+    const path = takeReturnPath();
+    if (path) navigate(path, { replace: true });
+  }, [uid, navigate]);
 
   // ── Listener hygiene ───────────────────────────────
-  // A batch of idle background tabs multiplies every doc change into billed
-  // reads + egress. Detach all listeners after the tab has been hidden for
-  // 60s; the persistent cache makes resubscribing on return cheap.
+  // Idle background tabs use up the limited realtime connections. Detach after
+  // the tab has been hidden for 60s; coming back loads once more. A shorter
+  // look at another tab changes nothing and loads nothing.
   useEffect(() => {
     let timer;
     const onVis = () => {
@@ -72,7 +89,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const on = () => { setOnline(true); setRetryNonce((n) => n + 1); };
+    const on = () => { setOnline(true); networkBack(); };
     const off = () => setOnline(false);
     window.addEventListener('online', on);
     window.addEventListener('offline', off);
@@ -82,14 +99,24 @@ export default function App() {
   // ── Data subscriptions (signed-in + visible only) ──
   useEffect(() => subscribeStatus(setStatus), []);
   useEffect(() => {
-    if (!user || paused) return;
+    if (!uid || paused) return;
     const unsubs = [
-      subscribeRoster(setMembers),
+      subscribeRoster(setAllMembers),
       subscribeCompetitions((d) => { setCompetitions(d); setLoading(false); }),
       subscribeConfig((c) => setConfig(c)),
+      subscribeRequests(setRequests),
     ];
     return () => unsubs.forEach((u) => u && u());
-  }, [user, paused, retryNonce]);
+  }, [uid, paused]);
+
+  // Say something when the first load takes long, instead of a silent splash.
+  const waiting = user === undefined || (!!uid && loading);
+  useEffect(() => {
+    setSlow(false);
+    if (!waiting) return;
+    const id = setTimeout(() => setSlow(true), 8000);
+    return () => clearTimeout(id);
+  }, [waiting]);
 
   // Seed reconcile: wait until BOTH comps and config have arrived, so the
   // dismissed-seed tombstones are respected. Runs once per session.
@@ -110,32 +137,33 @@ export default function App() {
 
   // ── Identity ───────────────────────────────────────
   const allTeams = useMemo(() => allTeamsOf(competitions), [competitions]);
-  const me = useMemo(
-    () => (user && !user.isDemo ? members.find((m) => m.uid === user.uid) || null : null),
-    [members, user],
-  );
+  const me = useMemo(() => (uid ? allMembers.find((m) => m.uid === uid) || null : null), [allMembers, uid]);
+  // Pages work with the current batch. Looking people up by id uses allMembers.
+  const currentBatch = config?.currentBatch || '';
+  const members = useMemo(() => allMembers.filter((m) => inBatch(m, currentBatch, currentBatch)), [allMembers, currentBatch]);
   const isAdmin = isAdminUser(user, config);
 
   // Auto-claim: roster entry pre-loaded with my email and not yet linked.
   useEffect(() => {
-    if (!user || user.isDemo || me || autoClaimTried.current || !members.length) return;
-    const mine = members.find((m) => !m.uid && m.email && m.email === (user.email || '').toLowerCase());
+    if (!user || user.isDemo || me || autoClaimTried.current || !allMembers.length) return;
+    const mine = allMembers.find((m) => !m.uid && m.email && m.email === (user.email || '').toLowerCase());
     if (mine) {
       autoClaimTried.current = true;
       claimProfile(mine.id).catch(() => {});
     }
-  }, [user, me, members]);
+  }, [user, me, allMembers]);
 
   // "Viewing as": yourself by default; admins may switch to anyone.
-  const viewMember = (isAdmin && viewAsId ? members.find((m) => m.id === viewAsId) : null) || me;
+  const viewMember = (isAdmin && viewAsId ? allMembers.find((m) => m.id === viewAsId) : null) || me;
   const viewMemberId = viewMember?.id || '';
   const setViewMember = (id) => setViewAsId(id);
 
   const dismissClaim = () => { setClaimDismissed(true); sessionStorage.setItem('ct_claimDismissed', '1'); };
-  const retry = () => { clearProblem(); setRetryNonce((n) => n + 1); };
 
+  const splash = <div className="auth-splash"><span className="logo-icon" aria-hidden="true" /> Loading…</div>;
   if (user === undefined) {
-    return <div className="auth-splash"><span className="logo-icon" aria-hidden="true" /> Loading…</div>;
+    if (!unreachable && !slow) return splash;
+    return <div className="auth-screen"><LoadFailed busy={!unreachable} onRetry={() => window.location.reload()} /></div>;
   }
   if (user === null) {
     return <AuthScreen />;
@@ -148,18 +176,20 @@ export default function App() {
   // read has been rejected yet) we wait rather than flash the restricted screen.
   if (!user.isDemo && !emailAllowed(user.email) && !isAdmin) {
     if (config === undefined && status.problem === null) {
-      return <div className="auth-splash"><span className="logo-icon" aria-hidden="true" /> Loading…</div>;
+      return status.load === 'failed'
+        ? <div className="auth-screen"><LoadFailed busy={status.busy} onRetry={retryLoad} /></div>
+        : splash;
     }
     return (
       <div className="auth-screen">
         <div className="auth-card">
-          <h1>Access restricted</h1>
+          <h1>Wrong account</h1>
           <p className="auth-sub">
-            CaseTracker is limited to <strong>@{ALLOWED_EMAIL_DOMAIN}</strong> accounts.
-            You’re signed in as <strong>{user.email}</strong>, which isn’t one of them.
+            You signed in as <strong>{user.email}</strong>. CaseTracker only works with your institute
+            account, the one that ends in <strong>@{ALLOWED_EMAIL_DOMAIN}</strong>.
           </p>
           <button className="btn btn-primary auth-btn" onClick={() => signOutUser()}>
-            Sign out
+            Sign out and use that one
           </button>
         </div>
       </div>
@@ -167,25 +197,34 @@ export default function App() {
   }
 
   // Kill switch for stale tabs / installed PWAs after schema-changing deploys.
-  if (config && Number(config.minClientVersion || 0) > APP_VERSION) {
+  // Admins can still open /admin, or a wrong number here would lock out
+  // everybody, including the one person who could fix it.
+  const outdated = Number(config?.minClientVersion || 0) > APP_VERSION;
+  if (outdated && !(isAdmin && location.pathname === '/admin')) {
     return (
       <div className="auth-screen">
         <div className="auth-card">
           <h1>Update required</h1>
-          <p className="auth-sub">A newer version of CaseTracker is live and this tab is too old to write safely.</p>
+          <p className="auth-sub">There is a newer version of CaseTracker. Reload the page to get it.</p>
           <button className="btn btn-primary auth-btn" onClick={() => window.location.reload()}>
             <RefreshCw size={16} /> Reload
           </button>
+          {isAdmin && (
+            <p className="auth-note">
+              Still here after reloading? The minimum version may be set too high.{' '}
+              <button className="link-btn" onClick={() => navigate('/admin')}>Open the admin page</button>
+            </p>
+          )}
         </div>
       </div>
     );
   }
 
-  const banner = bannerFor({ status, online });
+  const banner = bannerFor({ status, online, loading, slow });
 
   return (
     <AppContext.Provider value={{
-      user, me, isAdmin, config, members, competitions, allTeams, loading,
+      user, me, isAdmin, config, members, allMembers, currentBatch, competitions, allTeams, requests, loading,
       viewMember, viewMemberId, setViewMember, openClaim: () => setShowClaim(true),
     }}>
       <div className="app-layout">
@@ -232,28 +271,37 @@ export default function App() {
           {banner && (
             <div className={`app-banner ${banner.tone}`}>
               {banner.icon} <span>{banner.text}</span>
-              {banner.retry && <button className="banner-btn" onClick={retry}><RefreshCw size={13} /> Retry</button>}
+              {banner.retry && (
+                <button className="banner-btn" onClick={retryLoad} disabled={status.busy}>
+                  <RefreshCw size={13} /> {status.busy ? 'Trying…' : banner.retry}
+                </button>
+              )}
             </div>
           )}
-          {!me && !user.isDemo && members.length > 0 && !claimDismissed && (
+          {!me && allMembers.length > 0 && !claimDismissed && (
             <div className="app-banner claim">
-              <span>Who are you? Link your account to your roster entry to get your personalized view.</span>
-              <button className="banner-btn strong" onClick={() => setShowClaim(true)}>This is me</button>
+              <span>Which name on the list is yours? Pick it to join teams and see your deadlines.</span>
+              <button className="banner-btn strong" onClick={() => setShowClaim(true)}>Find my name</button>
               <button className="banner-btn" onClick={dismissClaim}>Later</button>
             </div>
           )}
         </div>
 
         <main className="main-content">
-          <Routes>
-            <Route path="/" element={<Dashboard onAdd={() => setShowAdd(true)} />} />
-            <Route path="/calendar" element={<CalendarPage />} />
-            <Route path="/members" element={<MembersPage />} />
-            <Route path="/competition/:id" element={<CompetitionPage />} />
-            <Route path="/member/:id" element={<MemberProfile />} />
-            <Route path="/help" element={<Instructions />} />
-            <Route path="/admin" element={<AdminPage />} />
-          </Routes>
+          {/* Nothing to show and the load failed: say so, never an empty app. */}
+          {loading && status.load === 'failed' ? (
+            status.problem !== 'blocked' && <LoadFailed busy={status.busy} onRetry={retryLoad} />
+          ) : (
+            <Routes>
+              <Route path="/" element={<Dashboard onAdd={() => setShowAdd(true)} />} />
+              <Route path="/calendar" element={<CalendarPage />} />
+              <Route path="/members" element={<MembersPage />} />
+              <Route path="/competition/:id" element={<CompetitionPage />} />
+              <Route path="/member/:id" element={<MemberProfile />} />
+              <Route path="/help" element={<Instructions />} />
+              <Route path="/admin" element={<AdminPage />} />
+            </Routes>
+          )}
         </main>
       </div>
 
@@ -263,18 +311,40 @@ export default function App() {
   );
 }
 
-function bannerFor({ status, online }) {
+function LoadFailed({ busy, onRetry }) {
+  return (
+    <div className="empty-card load-failed">
+      <CloudOff size={44} />
+      <h3>Can’t reach CaseTracker</h3>
+      <p>Nothing is lost. Your internet may be slow, or the server may be busy. We keep trying by ourselves.</p>
+      <button className="btn btn-primary" onClick={onRetry} disabled={busy}>
+        <RefreshCw size={16} /> {busy ? 'Trying…' : 'Try now'}
+      </button>
+    </div>
+  );
+}
+
+function bannerFor({ status, online, loading, slow }) {
   if (status.mode === 'demo') {
-    return { tone: 'demo', icon: <HardDrive size={14} />, text: 'Demo mode — no shared database configured. Data stays on this device.' };
+    return { tone: 'demo', icon: <HardDrive size={14} />, text: 'Demo mode. There is no shared database, so everything stays on this device.' };
   }
   if (status.problem === 'blocked') {
     return {
-      tone: 'error', icon: <ShieldAlert size={14} />, retry: true,
-      text: 'Access blocked — your account can’t read/write the shared data. Check that you’re signed in, not banned, and your email matches the batch domain, then retry.',
+      tone: 'error', icon: <ShieldAlert size={14} />, retry: 'Try again',
+      text: 'Your account can’t see the batch’s data. Sign out and in again with your institute account. If that doesn’t help, ask an admin.',
     };
   }
   if (!online) {
-    return { tone: 'info', icon: <WifiOff size={14} />, text: 'You’re offline — you can look around, but changes won’t save until you’re back online.' };
+    return { tone: 'info', icon: <WifiOff size={14} />, text: 'You’re offline. You can look around, but changes won’t save until you’re back online.' };
+  }
+  if (status.load === 'failed' && !loading) {
+    return { tone: 'info', icon: <CloudOff size={14} />, retry: 'Try now', text: 'Can’t reach CaseTracker right now. What you see may be old. We keep trying.' };
+  }
+  if (loading && slow && status.load !== 'failed') {
+    return { tone: 'demo', icon: <CloudOff size={14} />, text: 'Still loading. Your internet may be slow.' };
+  }
+  if (!status.live && !loading) {
+    return { tone: 'demo', icon: <CloudOff size={14} />, retry: 'Refresh', text: 'Live updates are paused. Changes by others may show up late.' };
   }
   return null;
 }

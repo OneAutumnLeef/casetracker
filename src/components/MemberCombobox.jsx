@@ -21,7 +21,7 @@ export default function MemberCombobox({ members, value, onChange, placeholder =
     <div className="combobox" ref={boxRef} onBlur={(e) => { if (!boxRef.current.contains(e.relatedTarget)) setOpen(false); }}>
       {selected && !open ? (
         <div className="combobox-selected">
-          <span onClick={() => setOpen(true)}>{selected.name}</span>
+          <span onClick={() => setOpen(true)}>{selected.name}{selected.section && <em className="muted sm"> {sectionLabel(selected.section)}</em>}</span>
           <button className="chip-remove" onClick={() => pick('')} title="Clear"><X size={13} /></button>
         </div>
       ) : (
@@ -40,7 +40,7 @@ export default function MemberCombobox({ members, value, onChange, placeholder =
           {matches.map((m) => (
             <button key={m.id} className="combobox-item" onMouseDown={(e) => { e.preventDefault(); pick(m.id); }}>
               <span>{m.name}</span>
-              {m.section && <em>{sectionLabel(m.section)}</em>}
+              <em>{[sectionLabel(m.section), m.batch].filter(Boolean).join(' · ')}</em>
             </button>
           ))}
         </div>

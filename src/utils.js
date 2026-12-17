@@ -152,6 +152,18 @@ export const sectionLabel = (s) => (s ? `Sec ${s}` : '');
 export const sectionsIn = (members) =>
   [...new Set(members.map((m) => m.section).filter(Boolean))].sort();
 
+// Links are typed in by people: only web addresses may become a clickable href.
+export const safeUrl = (url) => (/^https?:\/\//i.test(String(url || '').trim()) ? String(url).trim() : '');
+
+// ── Batches ──────────────────────────────────────────
+// Each year is a batch. People without one (older data, or a database without
+// the column) count as the current batch, so nobody disappears.
+export const ALL_BATCHES = '*';
+export const inBatch = (m, batch, currentBatch) =>
+  batch === ALL_BATCHES || !currentBatch || (m.batch || currentBatch) === (batch || currentBatch);
+export const earlierBatches = (members, currentBatch) =>
+  (currentBatch ? [...new Set(members.map((m) => m.batch).filter((b) => b && b !== currentBatch))].sort().reverse() : []);
+
 // ── Member queries ───────────────────────────────────
 export const teamsForMemberInComp = (teams, memberId, compId) =>
   teams.filter((t) => t.competitionId === compId && t.memberIds?.includes(memberId));
@@ -189,6 +201,44 @@ export const parseMemberLines = (text) => {
   }).filter((m) => m.name);
 };
 
+// Decide who in a pasted list is new. Email decides first: it is the one thing
+// two people never share. Without an email on the line, someone with the same
+// name in the same section of the current batch is taken to be the same person.
+// Returns { add, skipped: [{ who, why }], notes: [{ who, why }] }.
+export const planImport = (parsed, existing, currentBatch = '') => {
+  const key = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const byEmail = new Map(existing.filter((m) => m.email).map((m) => [key(m.email), m]));
+  const byName = new Map();
+  existing.filter((m) => inBatch(m, '', currentBatch)).forEach((m) => {
+    if (!byName.has(key(m.name))) byName.set(key(m.name), []);
+    byName.get(key(m.name)).push(m);
+  });
+  const sameSection = (a, b) => !a.section || !b.section || a.section === b.section;
+  const add = [], skipped = [], notes = [];
+  parsed.forEach((m) => {
+    if (m.name.includes('@')) { skipped.push({ who: m.name, why: 'The line has no name. Put the name first, then the email.' }); return; }
+    const known = m.email ? byEmail.get(key(m.email)) : null;
+    if (known) {
+      skipped.push({ who: m.name, why: `${m.email} is already ${known.isNew ? 'in this list' : 'on the list'}${key(known.name) !== key(m.name) ? ` as ${known.name}` : ''}.` });
+      return;
+    }
+    const namesakes = byName.get(key(m.name)) || [];
+    const same = namesakes.find((n) => sameSection(n, m));
+    if (!m.email && same) {
+      skipped.push({ who: m.name, why: `${same.isNew ? 'Twice in this list' : 'Already on the list'}${same.section ? `, Section ${same.section}` : ''}. If this is another person, add their email or section.` });
+      return;
+    }
+    // Same name, different email: two people. No email on the old entry: can't tell.
+    const unsure = namesakes.find((n) => !n.email && !n.isNew && sameSection(n, m));
+    if (unsure) notes.push({ who: m.name, why: 'Someone with this name is already on the list without an email. If it is the same person, merge them on the Admin page.' });
+    const entry = { ...m, isNew: true };
+    if (m.email) byEmail.set(key(m.email), entry);
+    byName.set(key(m.name), [...namesakes, entry]);
+    add.push(m);
+  });
+  return { add, skipped, notes };
+};
+
 // ── ICS export ───────────────────────────────────────
 const icsEscape = (s = '') => String(s).replace(/[\\,;]/g, (m) => '\\' + m).replace(/\r?\n/g, '\\n');
 export const buildICS = (competitions, calName = 'CaseTracker') => {
@@ -203,7 +253,7 @@ export const buildICS = (competitions, calName = 'CaseTracker') => {
       `UID:${c.id || c.seedKey || 'c'}-${i}-${start}@casetracker`,
       `DTSTAMP:${stamp}`,
       `DTSTART;VALUE=DATE:${start}`,
-      `SUMMARY:${icsEscape(`${c.name} — ${e.label}`)}`,
+      `SUMMARY:${icsEscape(`${c.name}: ${e.label}`)}`,
       `DESCRIPTION:${icsEscape(desc)}`,
       'END:VEVENT',
     );

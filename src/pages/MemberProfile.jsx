@@ -6,11 +6,11 @@ import { deadlineInfo, formatDate, domainColor, domainAbbr, sectionLabel } from 
 
 export default function MemberProfile() {
   const { id } = useParams();
-  const { members, competitions, allTeams } = useAppData();
+  const { allMembers, currentBatch, loading, competitions, allTeams } = useAppData();
   const navigate = useNavigate();
-  const member = members.find((m) => m.id === id);
+  const member = allMembers.find((m) => m.id === id);
 
-  if (!member) return <div className="animate-fade-up"><Link to="/members" className="back-link"><ArrowLeft size={16} /> Back</Link><p className="muted">Member not found.</p></div>;
+  if (!member) return <div className="animate-fade-up"><Link to="/members" className="back-link"><ArrowLeft size={16} /> Back</Link><p className="muted">{loading ? 'Loading…' : 'This person is not on the list any more.'}</p></div>;
 
   const memberTeams = allTeams.filter((t) => t.memberIds?.includes(id));
   // Competitions sorted: ones they're on first, then by deadline.
@@ -28,6 +28,7 @@ export default function MemberProfile() {
         <div className="profile-info">
           <h2>{member.name}</h2>
           <div className="tags">
+            {currentBatch && member.batch && member.batch !== currentBatch && <span className="mini-tag">{member.batch}</span>}
             {member.section && <span className="mini-tag">{sectionLabel(member.section)}</span>}
             <span className={`mini-tag ${member.gender}`}>{member.gender === 'male' ? '♂ Male' : '♀ Female'}</span>
             <span className="mini-tag bg">{member.background === 'engineering' ? 'Engineering' : 'Non-Engineering'}</span>
@@ -57,7 +58,7 @@ export default function MemberProfile() {
                 {team ? (
                   <p className="assigned-team"><Users size={13} /> {team.name}{team.registered ? ' · registered' : ''}{team.leadId === id ? ' · lead' : ''}</p>
                 ) : interested ? (
-                  <p className="interested-note"><Star size={13} /> Interested — no team yet</p>
+                  <p className="interested-note"><Star size={13} /> Interested, no team yet</p>
                 ) : (
                   <p className="not-assigned">{comp.isIndividual ? 'Individual competition' : 'Not on a team yet'}</p>
                 )}

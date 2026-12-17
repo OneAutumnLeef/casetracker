@@ -1,3 +1,6 @@
+-- SUPERSEDED by 2026-12-18_launch-hardening.sql, which includes this. Do not run
+-- it after that one: it would bring the slower, per-row read rules back.
+--
 -- Lock CaseTracker to @email.iimcal.ac.in accounts.
 -- Run once in the Supabase SQL editor (Dashboard → SQL). Idempotent.
 --
