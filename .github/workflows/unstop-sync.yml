@@ -23,6 +23,10 @@ on:
         required: false
         default: ""
 
+permissions:
+  contents: read
+  actions: write # only to renew the schedules, see the last step
+
 concurrency:
   group: unstop-sync
   cancel-in-progress: false
@@ -54,3 +58,14 @@ jobs:
           else
             node scripts/unstop-sync.mjs
           fi
+      # GitHub switches scheduled workflows off after 60 days without a commit in
+      # a public repo. That once stopped this job, Supabase then paused, and the
+      # app went down. Re-enabling through the API restarts that clock.
+      - name: Keep the schedules alive
+        if: always() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for wf in unstop-sync.yml backup.yml; do
+            gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/$wf/enable" || echo "::warning::could not renew $wf"
+          done

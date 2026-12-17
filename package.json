@@ -10,6 +10,8 @@
     "predeploy": "npm run build",
     "deploy": "gh-pages -d dist",
     "sync": "node scripts/unstop-sync.mjs",
+    "sync:preview": "node scripts/preview-unstop.mjs",
+    "test": "node --test scripts/test",
     "migrate": "node scripts/migrate-to-supabase.mjs",
     "backup": "node scripts/backup.mjs"
   },

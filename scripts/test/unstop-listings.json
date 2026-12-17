@@ -1,0 +1,1360 @@
+[
+ {
+  "expect": "flagship",
+  "raw": {
+   "id": 1088343,
+   "title": "Flipkart WiRED 8.0 - Business Track",
+   "type": "competitions",
+   "subtype": "hiring_challenge",
+   "public_url": "competitions/crp-flipkart-wired-80-business-track-flipkart-wired-80-flipkart-1088343",
+   "registerCount": 46728,
+   "end_date": "2024-08-04T23:59:00+05:30",
+   "organisation": {
+    "name": "Flipkart",
+    "tier": 2
+   },
+   "regnRequirements": {
+    "end_regn_dt": "2024-08-04T23:59:00+05:30",
+    "min_team_size": 1,
+    "max_team_size": 3
+   },
+   "filters": [
+    {
+     "name": "Strategy"
+    },
+    {
+     "name": "Business Plan"
+    },
+    {
+     "name": "Case Study"
+    },
+    {
+     "name": "MBA Students"
+    }
+   ],
+   "workfunction": [
+    {
+     "name": "Case Study Competitions"
+    },
+    {
+     "name": "Business Strategy & Consulting"
+    }
+   ]
+  }
+ },
+ {
+  "expect": "flagship",
+  "raw": {
+   "id": 1740413,
+   "title": "Tata Imagination Challenge 2026",
+   "type": "competitions",
+   "subtype": "hiring_challenge",
+   "public_url": "competitions/crp-tata-imagination-challenge-2026-tata-group-1740413",
+   "registerCount": 285509,
+   "end_date": "2026-11-19T23:59:00+05:30",
+   "organisation": {
+    "name": "Tata Group",
+    "tier": 1
+   },
+   "regnRequirements": {
+    "end_regn_dt": "2026-09-17T23:00:38+05:30",
+    "min_team_size": 1,
+    "max_team_size": 1
+   },
+   "filters": [
+    {
+     "name": "Engineering Students"
+    },
+    {
+     "name": "Postgraduate"
+    },
+    {
+     "name": "Undergraduate"
+    },
+    {
+     "name": "Management"
+    },
+    {
+     "name": "Medical"
+    },
+    {
+     "name": "Law"
+    },
+    {
+     "name": "Arts, Commerce, Sciences & Others"
+    }
+   ],
+   "workfunction": [
+    {
+     "name": "Quizzes & Treasure Hunt"
+    }
+   ]
+  }
+ },
+ {
+  "expect": "flagship",
+  "raw": {
+   "id": 1743575,
+   "title": "Reliance T.U.P XII",
+   "type": "competitions",
+   "subtype": "hiring_challenge",
+   "public_url": "competitions/crp-reliance-tup-xii-reliance-industries-limited-ril-1743575",
+   "registerCount": 25002,
+   "end_date": "2026-10-30T23:59:32+05:30",
+   "organisation": {
+    "name": "Reliance Industries Limited (RIL)",
+    "tier": null
+   },
+   "regnRequirements": {
+    "end_regn_dt": "2026-09-25T23:59:14+05:30",
+    "min_team_size": 1,
+    "max_team_size": 4
+   },
+   "filters": [
+    {
+     "name": "Postgraduate"
+    },
+    {
+     "name": "Management"
+    }
+   ],
+   "workfunction": [
+    {
+     "name": "Case Study Competitions"
+    },
+    {
+     "name": "Strategy & Planning"
+    }
+   ]
+  }
+ },
+ {
+  "expect": "flagship",
+  "raw": {
+   "id": 1727644,
+   "title": "Marico Over The Wall Season 14",
+   "type": "competitions",
+   "subtype": "hiring_challenge",
+   "public_url": "competitions/crp-marico-over-the-wall-season-14-marico-1727644",
+   "registerCount": 28345,
+   "end_date": "2027-01-25T20:00:08+05:30",
+   "organisation": {
+    "name": "Marico",
+    "tier": null
+   },
+   "regnRequirements": {
+    "end_regn_dt": "2026-08-13T09:00:53+05:30",
+    "min_team_size": 2,
+    "max_team_size": 3
+   },
+   "filters": [
+    {
+     "name": "Postgraduate"
+    },
+    {
+     "name": "Management"
+    }
+   ],
+   "workfunction": [
+    {
+     "name": "Strategy & Planning"
+    },
+    {
+     "name": "Business Analysis"
+    }
+   ]
+  }
+ },
+ {
+  "expect": "flagship",
+  "raw": {
+   "id": 1688123,
+   "title": "Strategy Track - The American Express Campus Challenge 2026",
+   "type": "competitions",
+   "subtype": "hiring_challenge",
+   "public_url": "competitions/crp-strategy-track-the-american-express-campus-challenge-2026-the-american-express-campus-challenge-2026-americ-1688123",
+   "registerCount": 17657,
+   "end_date": "2027-01-24T16:32:51+05:30",
+   "organisation": {
+    "name": "American Express",
+    "tier": 1
+   },
+   "regnRequirements": {
+    "end_regn_dt": "2026-07-09T00:00:09+05:30",
+    "min_team_size": 1,
+    "max_team_size": 3
+   },
+   "filters": [
+    {
+     "name": "Engineering Students"
+    },
+    {
+     "name": "Postgraduate"
+    },
+    {
+     "name": "Undergraduate"
+    },
+    {
+     "name": "Management"
+    },
+    {
+     "name": "Arts, Commerce, Sciences & Others"
+    }
+   ],
+   "workfunction": [
+    {
+     "name": "Machine Learning Engineering"
+    },
+    {
+     "name": "Strategy & Planning"
+    }
+   ]
+  }
+ },
+ {
+  "expect": "flagship",
+  "raw": {
+   "id": 1704498,
+   "title": "Asian Paints Alchemy 2026",
+   "type": "competitions",
+   "subtype": "hiring_challenge",
+   "public_url": "competitions/crp-asian-paints-alchemy-2026-asian-paints-1704498",
+   "registerCount": 33251,
+   "end_date": "2027-01-22T20:00:30+05:30",
+   "organisation": {
+    "name": "Asian Paints",
+    "tier": null
+   },
+   "regnRequirements": {
+    "end_regn_dt": "2026-11-25T23:59:57+05:30",
+    "min_team_size": 1,
+    "max_team_size": 2
+   },
+   "filters": [
+    {
+     "name": "Experienced Professionals"
+    },
+    {
+     "name": "Engineering Students"
+    },
+    {
+     "name": "Postgraduate"
+    },
+    {
+     "name": "Undergraduate"
+    },
+    {
+     "name": "Arts, Commerce, Sciences & Others"
+    }
+   ],
+   "workfunction": [
+    {
+     "name": "Chemical Engineer"
+    },
+    {
+     "name": "Process Engineer"
+    }
+   ]
+  }
+ },
+ {
+  "expect": "flagship",
+  "raw": {
+   "id": 1701345,
+   "title": "Airtel iCreate 2026 - 1st Year B-School Track",
+   "type": "competitions",
+   "subtype": "case_competition",
+   "public_url": "competitions/crp-airtel-icreate-2026-1st-year-b-school-track-airtel-icreate-2026-airtel-1701345",
+   "registerCount": 11898,
+   "end_date": "2026-10-30T12:00:43+05:30",
+   "organisation": {
+    "name": "Airtel",
+    "tier": 1
+   },
+   "regnRequirements": {
+    "end_regn_dt": "2026-07-18T07:00:13+05:30",
+    "min_team_size": 3,
+    "max_team_size": 3
+   },
+   "filters": [
+    {
+     "name": "Postgraduate"
+    },
+    {
+     "name": "Management"
+    }
+   ],
+   "workfunction": [
+    {
+     "name": "Strategy & Planning"
+    },
+    {
+     "name": "Business Analysis"
+    }
+   ]
+  }
+ },
+ {
+  "expect": "flagship",
+  "raw": {
+   "id": 1722785,
+   "title": "HUL FinAce Season 10",
+   "type": "competitions",
+   "subtype": "case_competition",
+   "public_url": "competitions/crp-hul-finace-season-10-hindustan-unilever-limited-hul-1722785",
+   "registerCount": 5089,
+   "end_date": "2026-10-16T16:00:28+05:30",
+   "organisation": {
+    "name": "Hindustan Unilever Limited (HUL)",
+    "tier": 1
+   },
+   "regnRequirements": {
+    "end_regn_dt": "2026-08-08T07:00:15+05:30",
+    "min_team_size": 3,
+    "max_team_size": 3
+   },
+   "filters": [
+    {
+     "name": "Postgraduate"
+    },
+    {
+     "name": "Management"
+    }
+   ],
+   "workfunction": [
+    {
+     "name": "Financial Planning & Analysis"
+    },
+    {
+     "name": "Finance"
+    }
+   ]
+  }
+ },
+ {
+  "expect": "flagship",
+  "raw": {
+   "id": 1781282,
+   "title": "Amp it Up by Amara Raja",
+   "type": "competitions",
+   "subtype": "general_competition",
+   "public_url": "competitions/crp-amp-it-up-by-amara-raja-amp-it-up-by-amara-raja-amara-raja-group-1781282",
+   "registerCount": 36873,
+   "end_date": "2026-12-31T23:59:00+05:30",
+   "organisation": {
+    "name": "Amara Raja Group",
+    "tier": 1
+   },
+   "regnRequirements": {
+    "end_regn_dt": "2026-11-28T23:55:00+05:30",
+    "min_team_size": 1,
+    "max_team_size": 3
+   },
+   "filters": [
+    {
+     "name": "Engineering Students"
+    },
+    {
+     "name": "Postgraduate"
+    },
+    {
+     "name": "Undergraduate"
+    }
+   ],
+   "workfunction": [
+    {
+     "name": "Others"
+    },
+    {
+     "name": "Business Analysis"
+    }
+   ]
+  }
+ },
+ {
+  "expect": "flagship",
+  "raw": {
+   "id": 797538,
+   "title": "Mondelez Maestros 2023",
+   "type": "competitions",
+   "subtype": "hiring_challenge",
+   "public_url": "competitions/crp-mondelez-maestros-2023-mondelez-international-797538",
+   "registerCount": 11094,
+   "end_date": "2024-02-28T23:59:57+05:30",
+   "organisation": {
+    "name": "Mondelēz International",
+    "tier": 1
+   },
+   "regnRequirements": {
+    "end_regn_dt": "2023-11-06T23:59:58+05:30",
+    "min_team_size": 2,
+    "max_team_size": 3
+   },
+   "filters": [
+    {
+     "name": "Strategy"
+    },
+    {
+     "name": "Business Plan"
+    },
+    {
+     "name": "Case Study"
+    },
+    {
+     "name": "Presentation"
+    },
+    {
+     "name": "MBA Students"
+    }
+   ],
+   "workfunction": [
+    {
+     "name": "Case Study Competitions"
+    },
+    {
+     "name": "Management"
+    },
+    {
+     "name": "Business Strategy & Consulting"
+    }
+   ]
+  }
+ },
+ {
+  "expect": "flagship",
+  "raw": {
+   "id": 1552002,
+   "title": "EY Techathon 6.0",
+   "type": "competitions",
+   "subtype": "hiring_challenge",
+   "public_url": "competitions/crp-ey-techathon-60-ey-1552002",
+   "registerCount": 183244,
+   "end_date": "2026-04-06T12:11:00+05:30",
+   "organisation": {
+    "name": "EY",
+    "tier": 1
+   },
+   "regnRequirements": {
+    "end_regn_dt": "2025-11-07T23:59:16+05:30",
+    "min_team_size": 1,
+    "max_team_size": 5
+   },
+   "filters": [
+    {
+     "name": "Engineering Students"
+    },
+    {
+     "name": "Postgraduate"
+    },
+    {
+     "name": "Undergraduate"
+    },
+    {
+     "name": "Management"
+    },
+    {
+     "name": "Arts, Commerce, Sciences & Others"
+    }
+   ],
+   "workfunction": [
+    {
+     "name": "Applied AI"
+    },
+    {
+     "name": "AI Research"
+    }
+   ]
+  }
+ },
+ {
+  "expect": "flagship",
+  "raw": {
+   "id": 1743141,
+   "title": "Kotak Life Growth Manager Hiring Challenge - Season 5",
+   "type": "competitions",
+   "subtype": "hiring_challenge",
+   "public_url": "competitions/crp-kotak-life-growth-manager-hiring-challenge-season-5-kotak-life-insurance-1743141",
+   "registerCount": 3133,
+   "end_date": "2026-10-09T11:20:59+05:30",
+   "organisation": {
+    "name": "Kotak Life Insurance",
+    "tier": 1
+   },
+   "regnRequirements": {
+    "end_regn_dt": "2026-09-12T23:59:04+05:30",
+    "min_team_size": 2,
+    "max_team_size": 2
+   },
+   "filters": [
+    {
+     "name": "Postgraduate"
+    },
+    {
+     "name": "Management"
+    }
+   ],
+   "workfunction": [
+    {
+     "name": "Case Study Competitions"
+    },
+    {
+     "name": "Strategy & Planning"
+    },
+    {
+     "name": "Business Analysis"
+    }
+   ]
+  }
+ },
+ {
+  "expect": "flagship",
+  "raw": {
+   "id": 1703062,
+   "title": "Aditya Birla Group Stratos 2026",
+   "type": "competitions",
+   "subtype": "hiring_challenge",
+   "public_url": "competitions/crp-aditya-birla-group-stratos-2026-aditya-birla-group-1703062",
+   "registerCount": 8648,
+   "end_date": "2026-08-27T17:00:13+05:30",
+   "organisation": {
+    "name": "Aditya Birla Group",
+    "tier": 1
+   },
+   "regnRequirements": {
+    "end_regn_dt": "2026-07-27T18:30:07+05:30",
+    "min_team_size": 3,
+    "max_team_size": 3
+   },
+   "filters": [
+    {
+     "name": "Postgraduate"
+    },
+    {
+     "name": "Management"
+    }
+   ],
+   "workfunction": [
+    {
+     "name": "Strategy & Planning"
+    },
+    {
+     "name": "Business Analysis"
+    }
+   ]
+  }
+ },
+ {
+  "expect": "flagship",
+  "raw": {
+   "id": 1806930,
+   "title": "L'Oréal Brandstorm 2027",
+   "type": "competitions",
+   "subtype": "case_competition",
+   "public_url": "competitions/crp-loreal-brandstorm-2027-loreal-1806930",
+   "registerCount": 0,
+   "end_date": "2027-03-02T23:59:14+05:30",
+   "organisation": {
+    "name": "L’Oréal",
+    "tier": 1
+   },
+   "regnRequirements": {
+    "end_regn_dt": "2027-01-13T23:59:31+05:30",
+    "min_team_size": 3,
+    "max_team_size": 3
+   },
+   "filters": [],
+   "workfunction": [
+    {
+     "name": "Business Strategy & Consulting"
+    },
+    {
+     "name": "Case Study Competitions"
+    }
+   ]
+  }
+ },
+ {
+  "expect": "flagship",
+  "raw": {
+   "id": 1826000,
+   "title": "IdeationX 3.0",
+   "type": "competitions",
+   "subtype": "innovation_challenge",
+   "public_url": "competitions/crp-ideationx-30-sbi-life-1826000",
+   "registerCount": 16421,
+   "end_date": "2027-12-31T11:36:34+05:30",
+   "organisation": {
+    "name": "SBI Life",
+    "tier": 3
+   },
+   "regnRequirements": {
+    "end_regn_dt": "2026-12-25T23:59:23+05:30",
+    "min_team_size": 2,
+    "max_team_size": 4
+   },
+   "filters": [
+    {
+     "name": "Engineering Students"
+    },
+    {
+     "name": "Postgraduate"
+    },
+    {
+     "name": "Undergraduate"
+    },
+    {
+     "name": "Management"
+    },
+    {
+     "name": "Arts, Commerce, Sciences & Others"
+    }
+   ],
+   "workfunction": [
+    {
+     "name": "Strategy & Planning"
+    },
+    {
+     "name": "Marketing Analytics"
+    }
+   ]
+  }
+ },
+ {
+  "expect": "flagship",
+  "raw": {
+   "id": 1805203,
+   "title": "GE HealthCare ThinkAloud 2026",
+   "type": "competitions",
+   "subtype": "case_competition",
+   "public_url": "competitions/crp-ge-healthcare-thinkaloud-2026-ge-healthcare-1805203",
+   "registerCount": 4649,
+   "end_date": "2027-02-12T20:00:53+05:30",
+   "organisation": {
+    "name": "GE HealthCare",
+    "tier": 1
+   },
+   "regnRequirements": {
+    "end_regn_dt": "2026-12-20T23:59:36+05:30",
+    "min_team_size": 3,
+    "max_team_size": 3
+   },
+   "filters": [
+    {
+     "name": "Postgraduate"
+    },
+    {
+     "name": "Management"
+    }
+   ],
+   "workfunction": [
+    {
+     "name": "Strategy & Planning"
+    },
+    {
+     "name": "Business Analysis"
+    }
+   ]
+  }
+ },
+ {
+  "expect": "flagship",
+  "raw": {
+   "id": 1819181,
+   "title": "Hero Campus Challenge Season 11 | B-Track",
+   "type": "competitions",
+   "subtype": "case_competition",
+   "public_url": "competitions/crp-hero-campus-challenge-season-11-b-track-hero-campus-challenge-season-11-hero-motocorp-limited-1819181",
+   "registerCount": 810,
+   "end_date": "2027-03-05T18:00:26+05:30",
+   "organisation": {
+    "name": "Hero MotoCorp Limited",
+    "tier": 1
+   },
+   "regnRequirements": {
+    "end_regn_dt": "2027-01-26T23:59:05+05:30",
+    "min_team_size": 1,
+    "max_team_size": 3
+   },
+   "filters": [
+    {
+     "name": "Postgraduate"
+    },
+    {
+     "name": "Management"
+    }
+   ],
+   "workfunction": [
+    {
+     "name": "Strategy & Planning"
+    },
+    {
+     "name": "Quizzes & Treasure Hunt"
+    }
+   ]
+  }
+ },
+ {
+  "expect": "flagship",
+  "raw": {
+   "id": 1772214,
+   "title": "Tata Crucible Campus Quiz 2026",
+   "type": "quizzes",
+   "subtype": "",
+   "public_url": "quiz/crp-tata-crucible-campus-quiz-2026-tata-crucible-quiz-2026-2027-tata-group-1772214",
+   "registerCount": 256801,
+   "end_date": "2027-05-01T17:38:19+05:30",
+   "organisation": {
+    "name": "Tata Group",
+    "tier": 1
+   },
+   "regnRequirements": {
+    "end_regn_dt": "2027-01-23T23:59:58+05:30",
+    "min_team_size": 1,
+    "max_team_size": 1
+   },
+   "filters": [
+    {
+     "name": "Online Quiz"
+    },
+    {
+     "name": "All"
+    }
+   ],
+   "workfunction": [
+    {
+     "name": "Quizzes & Treasure Hunt"
+    }
+   ]
+  }
+ },
+ {
+  "expect": "flagship",
+  "raw": {
+   "id": 1817547,
+   "title": "Campus Contenders 2026",
+   "type": "competitions",
+   "subtype": "general_competition",
+   "public_url": "competitions/crp-campus-contenders-2026-pwc-india-1817547",
+   "registerCount": 5254,
+   "end_date": "2027-09-22T12:25:00+05:30",
+   "organisation": {
+    "name": "PwC India",
+    "tier": 1
+   },
+   "regnRequirements": {
+    "end_regn_dt": "2026-12-19T23:59:00+05:30",
+    "min_team_size": 4,
+    "max_team_size": 4
+   },
+   "filters": [
+    {
+     "name": "Postgraduate"
+    },
+    {
+     "name": "Management"
+    }
+   ],
+   "workfunction": [
+    {
+     "name": "Strategy & Planning"
+    },
+    {
+     "name": "Quizzes & Treasure Hunt"
+    },
+    {
+     "name": "SEO"
+    },
+    {
+     "name": "Architectural Design"
+    }
+   ]
+  }
+ },
+ {
+  "expect": "regular",
+  "raw": {
+   "id": 1845343,
+   "title": "The National Marketing Case Competition ",
+   "type": "competitions",
+   "subtype": "case_competition",
+   "public_url": "competitions/national-marketing-case-competition-indian-institute-of-management-iim-kozhikode-kochi-campus-1845343",
+   "registerCount": 1693,
+   "end_date": "2026-12-26T23:59:00+05:30",
+   "organisation": {
+    "name": "Indian Institute of Management (IIM), Kozhikode - Kochi Campus",
+    "tier": null
+   },
+   "regnRequirements": {
+    "end_regn_dt": "2026-12-23T23:59:00+05:30",
+    "min_team_size": 1,
+    "max_team_size": 4
+   },
+   "filters": [
+    {
+     "name": "All"
+    }
+   ],
+   "workfunction": [
+    {
+     "name": "General Marketing"
+    },
+    {
+     "name": "Quizzes & Treasure Hunt"
+    }
+   ]
+  }
+ },
+ {
+  "expect": "regular",
+  "raw": {
+   "id": 1855192,
+   "title": "Arthat 6.0 - Case Study Competition",
+   "type": "competitions",
+   "subtype": "case_competition",
+   "public_url": "competitions/arthat-60-case-study-competition-iim-kashipur-1855192",
+   "registerCount": 692,
+   "end_date": "2027-01-15T17:12:57+05:30",
+   "organisation": {
+    "name": "Indian Institute of Management (IIM), Kashipur",
+    "tier": null
+   },
+   "regnRequirements": {
+    "end_regn_dt": "2026-12-25T23:59:54+05:30",
+    "min_team_size": 1,
+    "max_team_size": 3
+   },
+   "filters": [
+    {
+     "name": "Engineering Students"
+    },
+    {
+     "name": "Postgraduate"
+    },
+    {
+     "name": "Undergraduate"
+    },
+    {
+     "name": "Management"
+    },
+    {
+     "name": "Medical"
+    },
+    {
+     "name": "Law"
+    },
+    {
+     "name": "Arts, Commerce, Sciences & Others"
+    }
+   ],
+   "workfunction": [
+    {
+     "name": "Strategy & Planning"
+    },
+    {
+     "name": "Management Consulting"
+    },
+    {
+     "name": "Business Analysis"
+    }
+   ]
+  }
+ },
+ {
+  "expect": "regular",
+  "raw": {
+   "id": 1838067,
+   "title": "Resilio: Pivot or Perish",
+   "type": "competitions",
+   "subtype": "case_competition",
+   "public_url": "competitions/resilio-pivot-or-perish-atharva-2027-the-40th-edition-roots-reimagined-t-a-pai-management-institute-tapmi-m-1838067",
+   "registerCount": 1226,
+   "end_date": "2027-01-16T18:00:00+05:30",
+   "organisation": {
+    "name": "T. A. Pai Management Institute (TAPMI), Manipal",
+    "tier": 2
+   },
+   "regnRequirements": {
+    "end_regn_dt": "2026-12-20T23:59:00+05:30",
+    "min_team_size": 2,
+    "max_team_size": 4
+   },
+   "filters": [
+    {
+     "name": "All"
+    }
+   ],
+   "workfunction": [
+    {
+     "name": "Management Consulting"
+    },
+    {
+     "name": "Strategy & Planning"
+    }
+   ]
+  }
+ },
+ {
+  "expect": "regular",
+  "raw": {
+   "id": 1835137,
+   "title": "Strategy Storm’s Case Competition",
+   "type": "competitions",
+   "subtype": "case_competition",
+   "public_url": "competitions/strategy-storm-2027-iit-guwahati-1835137",
+   "registerCount": 3440,
+   "end_date": "2027-01-16T21:00:44+05:30",
+   "organisation": {
+    "name": "Indian Institute of Technology (IIT), Guwahati",
+    "tier": 1
+   },
+   "regnRequirements": {
+    "end_regn_dt": "2026-12-18T23:59:57+05:30",
+    "min_team_size": 1,
+    "max_team_size": 3
+   },
+   "filters": [
+    {
+     "name": "All"
+    }
+   ],
+   "workfunction": [
+    {
+     "name": "Management Consulting"
+    },
+    {
+     "name": "Strategy & Planning"
+    }
+   ]
+  }
+ },
+ {
+  "expect": "regular",
+  "raw": {
+   "id": 1838196,
+   "title": "Consultant of the Year",
+   "type": "competitions",
+   "subtype": "general_competition",
+   "public_url": "competitions/consultant-of-the-year-atharva-2027-the-40th-edition-roots-reimagined-t-a-pai-management-institute-tapmi-ma-1838196",
+   "registerCount": 1131,
+   "end_date": "2027-01-16T18:01:00+05:30",
+   "organisation": {
+    "name": "T. A. Pai Management Institute (TAPMI), Manipal",
+    "tier": 2
+   },
+   "regnRequirements": {
+    "end_regn_dt": "2026-12-20T23:59:00+05:30",
+    "min_team_size": 2,
+    "max_team_size": 4
+   },
+   "filters": [
+    {
+     "name": "All"
+    }
+   ],
+   "workfunction": [
+    {
+     "name": "Management Consulting"
+    },
+    {
+     "name": "Strategy & Planning"
+    }
+   ]
+  }
+ },
+ {
+  "expect": "skip",
+  "raw": {
+   "id": 1673256,
+   "title": "Accenture Customer Service Representative Hiring Challenge",
+   "type": "competitions",
+   "subtype": "hiring_challenge",
+   "public_url": "competitions/crp-accenture-customer-service-representative-hiring-challenge-accenture-1673256",
+   "registerCount": 73828,
+   "end_date": "2026-06-15T10:41:00+05:30",
+   "organisation": {
+    "name": "Accenture",
+    "tier": 1
+   },
+   "regnRequirements": {
+    "end_regn_dt": "2026-05-13T23:59:28+05:30",
+    "min_team_size": 1,
+    "max_team_size": 1
+   },
+   "filters": [
+    {
+     "name": "Experienced Professionals"
+    },
+    {
+     "name": "Engineering Students"
+    },
+    {
+     "name": "Postgraduate"
+    },
+    {
+     "name": "Undergraduate"
+    },
+    {
+     "name": "Fresher"
+    },
+    {
+     "name": "Management"
+    },
+    {
+     "name": "Medical"
+    },
+    {
+     "name": "Law"
+    },
+    {
+     "name": "Arts, Commerce, Sciences & Others"
+    }
+   ],
+   "workfunction": [
+    {
+     "name": "Customer Support"
+    },
+    {
+     "name": "Client Servicing"
+    }
+   ]
+  }
+ },
+ {
+  "expect": "skip",
+  "raw": {
+   "id": 1688859,
+   "title": "Amazon ML Summer School 2026",
+   "type": "hackathons",
+   "subtype": "online_coding_challenge",
+   "public_url": "hackathons/crp-amazon-ml-summer-school-2026-amazon-1688859",
+   "registerCount": 134420,
+   "end_date": "2026-10-31T11:36:00+05:30",
+   "organisation": {
+    "name": "Amazon",
+    "tier": 1
+   },
+   "regnRequirements": {
+    "end_regn_dt": "2026-06-14T12:00:00+05:30",
+    "min_team_size": 1,
+    "max_team_size": 1
+   },
+   "filters": [
+    {
+     "name": "Engineering Students"
+    },
+    {
+     "name": "Postgraduate"
+    },
+    {
+     "name": "Undergraduate"
+    },
+    {
+     "name": "Arts, Commerce, Sciences & Others"
+    }
+   ],
+   "workfunction": [
+    {
+     "name": "Machine Learning Engineering"
+    }
+   ]
+  }
+ },
+ {
+  "expect": "skip",
+  "raw": {
+   "id": 1772721,
+   "title": "Student AI Bootcamp – Sponsored by AWS",
+   "type": "competitions",
+   "subtype": "general_competition",
+   "public_url": "competitions/crp-student-ai-bootcamp-sponsored-by-aws-amazon-web-services-aws-1772721",
+   "registerCount": 58538,
+   "end_date": "2027-03-31T17:00:00+05:30",
+   "organisation": {
+    "name": "Amazon Web Services (AWS)",
+    "tier": 1
+   },
+   "regnRequirements": {
+    "end_regn_dt": "2026-12-31T23:59:00+05:30",
+    "min_team_size": 1,
+    "max_team_size": 1
+   },
+   "filters": [
+    {
+     "name": "Engineering Students"
+    },
+    {
+     "name": "Postgraduate"
+    },
+    {
+     "name": "Undergraduate"
+    },
+    {
+     "name": "Management"
+    },
+    {
+     "name": "Medical"
+    },
+    {
+     "name": "Law"
+    },
+    {
+     "name": "Arts, Commerce, Sciences & Others"
+    }
+   ],
+   "workfunction": [
+    {
+     "name": "Artificial Intelligence"
+    }
+   ]
+  }
+ },
+ {
+  "expect": "skip",
+  "raw": {
+   "id": 1830428,
+   "title": "Whosthat360 National Talent Hunt for Content Creators",
+   "type": "competitions",
+   "subtype": "general_competition",
+   "public_url": "competitions/crp-whosthat360-national-talent-hunt-for-content-creators-whosthat360-1830428",
+   "registerCount": 3247,
+   "end_date": "2026-12-25T23:59:00+05:30",
+   "organisation": {
+    "name": "Whosthat360",
+    "tier": null
+   },
+   "regnRequirements": {
+    "end_regn_dt": "2026-12-25T23:59:00+05:30",
+    "min_team_size": 1,
+    "max_team_size": 1
+   },
+   "filters": [],
+   "workfunction": [
+    {
+     "name": "Performing Arts"
+    }
+   ]
+  }
+ },
+ {
+  "expect": "skip",
+  "raw": {
+   "id": 1849206,
+   "title": "Road Safety Hackathon 2027",
+   "type": "hackathons",
+   "subtype": "online_coding_challenge",
+   "public_url": "hackathons/road-safety-innovation-challenge-and-hackathon-2027-iit-madras-1849206",
+   "registerCount": 5477,
+   "end_date": "2026-12-20T23:59:00+05:30",
+   "organisation": {
+    "name": "Indian Institute of Technology (IIT), Madras",
+    "tier": 1
+   },
+   "regnRequirements": {
+    "end_regn_dt": "2026-12-20T23:59:00+05:30",
+    "min_team_size": 1,
+    "max_team_size": 4
+   },
+   "filters": [
+    {
+     "name": "All"
+    }
+   ],
+   "workfunction": [
+    {
+     "name": "Applied Research"
+    },
+    {
+     "name": "Software Development"
+    }
+   ]
+  }
+ },
+ {
+  "expect": "skip",
+  "raw": {
+   "id": 1774880,
+   "title": "UPSC Quiz",
+   "type": "quizzes",
+   "subtype": "",
+   "public_url": "quiz/upsc-quiz-iit-madras-1774880",
+   "registerCount": 1834,
+   "end_date": "2027-01-05T17:00:00+05:30",
+   "organisation": {
+    "name": "Indian Institute of Technology (IIT), Madras",
+    "tier": 1
+   },
+   "regnRequirements": {
+    "end_regn_dt": "2026-12-30T00:00:00+05:30",
+    "min_team_size": 1,
+    "max_team_size": 3
+   },
+   "filters": [
+    {
+     "name": "All"
+    }
+   ],
+   "workfunction": [
+    {
+     "name": "Quizzes & Treasure Hunt"
+    }
+   ]
+  }
+ },
+ {
+  "expect": "skip",
+  "raw": {
+   "id": 1825463,
+   "title": "International Youth Summit Position Challenge - Dec 2026 Edition",
+   "type": "competitions",
+   "subtype": "case_competition",
+   "public_url": "competitions/international-youth-summit-position-challenge-dec-2026-edition-interactup-1825463",
+   "registerCount": 439,
+   "end_date": "2026-12-31T23:59:00+05:30",
+   "organisation": {
+    "name": "InteractUp",
+    "tier": null
+   },
+   "regnRequirements": {
+    "end_regn_dt": "2026-12-31T00:00:00+05:30",
+    "min_team_size": 1,
+    "max_team_size": 3
+   },
+   "filters": [
+    {
+     "name": "All"
+    }
+   ],
+   "workfunction": [
+    {
+     "name": "Strategy & Planning"
+    }
+   ]
+  }
+ },
+ {
+  "expect": "skip",
+  "raw": {
+   "id": 1818674,
+   "title": "Volunteer: National Level NGO's Core Committee Selection Challenge 2026 (Nov 2026 - Aug 2027)",
+   "type": "competitions",
+   "subtype": "case_competition",
+   "public_url": "competitions/national-level-ngos-core-committee-selection-challenge-2026-nov-2026-aug-2027-interactup-1818674",
+   "registerCount": 127,
+   "end_date": "2026-12-31T12:39:53+05:30",
+   "organisation": {
+    "name": "InteractUp",
+    "tier": null
+   },
+   "regnRequirements": {
+    "end_regn_dt": "2026-12-31T12:39:53+05:30",
+    "min_team_size": 1,
+    "max_team_size": 1
+   },
+   "filters": [
+    {
+     "name": "Engineering Students"
+    },
+    {
+     "name": "Postgraduate"
+    },
+    {
+     "name": "Undergraduate"
+    },
+    {
+     "name": "Management"
+    },
+    {
+     "name": "Medical"
+    },
+    {
+     "name": "Law"
+    },
+    {
+     "name": "Arts, Commerce, Sciences & Others"
+    }
+   ],
+   "workfunction": [
+    {
+     "name": "Quizzes & Treasure Hunt"
+    },
+    {
+     "name": "NGO Volunteer"
+    },
+    {
+     "name": "Strategy & Planning"
+    },
+    {
+     "name": "Program Management"
+    }
+   ]
+  }
+ },
+ {
+  "expect": "skip",
+  "raw": {
+   "id": 1820748,
+   "title": "ATLAS Hackathon 2026: Prompt to Product",
+   "type": "competitions",
+   "subtype": "innovation_challenge",
+   "public_url": "competitions/crp-atlas-hackathon-2026-prompt-to-product-atlas-skilltech-university-maharashtra-1820748",
+   "registerCount": 1879,
+   "end_date": "2027-01-19T16:47:58+05:30",
+   "organisation": {
+    "name": "ATLAS SkillTech University, Maharashtra",
+    "tier": null
+   },
+   "regnRequirements": {
+    "end_regn_dt": "2026-12-19T23:59:03+05:30",
+    "min_team_size": 1,
+    "max_team_size": 3
+   },
+   "filters": [
+    {
+     "name": "School Students"
+    }
+   ],
+   "workfunction": [
+    {
+     "name": "Quizzes & Treasure Hunt"
+    },
+    {
+     "name": "AI Research"
+    }
+   ]
+  }
+ },
+ {
+  "expect": "skip",
+  "raw": {
+   "id": 1826942,
+   "title": "Botman Begins",
+   "type": "competitions",
+   "subtype": "general_competition",
+   "public_url": "competitions/botman-begins-backwaters-2027-iim-kozhikodes-management-festival-indian-institute-of-management-iim-kozhiko-1826942",
+   "registerCount": 1496,
+   "end_date": "2027-01-16T21:36:00+05:30",
+   "organisation": {
+    "name": "Indian Institute of Management (IIM), Kozhikode",
+    "tier": 1
+   },
+   "regnRequirements": {
+    "end_regn_dt": "2026-12-19T00:00:00+05:30",
+    "min_team_size": 1,
+    "max_team_size": 1
+   },
+   "filters": [
+    {
+     "name": "All"
+    }
+   ],
+   "workfunction": [
+    {
+     "name": "Prompt Engineering"
+    },
+    {
+     "name": "Quizzes & Treasure Hunt"
+    }
+   ]
+  }
+ }
+]

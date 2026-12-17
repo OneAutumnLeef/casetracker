@@ -4,7 +4,8 @@
 // Every run (crons :11 and :41):
 //   1. Drain the `sync_requests` queue (in-app "Add by link").
 // Full runs only (the every-2-hours cron sets FORCE_FULL=1, or set it locally):
-//   2. Bulk search sync of open case competitions — diff-aware: writes ONLY
+//   2. Bulk sync of every relevant open competition (lib/relevance.mjs picks
+//      them, company flagships included) — diff-aware: writes ONLY
 //      rows whose volatile fields actually changed, so the bot doesn't spam
 //      realtime events at every connected client.
 //   3. Auto-close synced comps whose deadline passed.
@@ -16,9 +17,10 @@
 // for a deleted member to linger in a team.)
 import { openSupa, ok, fetchAllRows, daysAgoIso } from './lib/supa.mjs';
 import {
-  fetchSearchPage, fetchDetail, extractLookupKey, normalizeToRow, isUnstopInput,
-  indexExisting, upsertComp, fetchDedupeCandidates, isoToday, ALLOWED_SUBTYPES, MAX_PAGES,
+  fetchOpenListings, fetchDetail, extractLookupKey, normalizeToRow, isUnstopInput, findExisting,
+  indexExisting, upsertComp, fetchDedupeCandidates, isoToday, statusFor, endDateOf,
 } from './lib/unstop.mjs';
+import { classify } from './lib/relevance.mjs';
 import { fetchWebCompetition, upsertWebComp } from './lib/web.mjs';
 
 const supa = openSupa();
@@ -59,51 +61,55 @@ if (!isFullRun) {
   process.exit(0);
 }
 
-// ── 2. bulk search sync (diff-aware) ─────────────────
+// ── 2. bulk sync (diff-aware) ────────────────────────
+// Reads every open listing and keeps the ones lib/relevance.mjs picks.
 const existing = await fetchAllRows(() => supa.from('competitions')
-  .select('id, unstop_id, name, external_link, deadline, status, prize, register_count, views_count, archived, source')
+  .select('id, unstop_id, name, external_link, deadline, status, prize, register_count, views_count, archived, source, timeline, tags')
   .order('id'));
 const index = indexExisting(existing);
-const seen = new Set();
-let added = 0, updated = 0, unchanged = 0;
-let page = 1;
-while (page <= MAX_PAGES) {
-  const envelope = (await fetchSearchPage(page))?.data ?? {};
-  const items = envelope.data ?? [];
-  if (items.length === 0) break;
-  for (const raw of items) {
-    if (!ALLOWED_SUBTYPES.has(raw.subtype)) continue;
-    const row = normalizeToRow(raw);
-    seen.add(row.unstop_id);
+let added = 0, updated = 0, unchanged = 0, flagships = 0;
+let syncError = null;
+try {
+  const picked = (await fetchOpenListings()).map((raw) => ({ raw, hit: classify(raw) })).filter((x) => x.hit);
+  flagships = picked.filter((x) => x.hit.flagship).length;
+  console.log(`picked ${picked.length} open competitions, ${flagships} flagship`);
+  for (const { raw } of picked) {
+    let row = normalizeToRow(raw);
+    if (!findExisting(index, row.unstop_id, row.name)) {
+      // New: the detail record adds round names. Fall back to the list data.
+      try {
+        const detail = normalizeToRow(await fetchDetail(row.unstop_id));
+        row = { ...row, rounds: detail.rounds, timeline: detail.timeline, description: detail.description || row.description };
+      } catch (e) { console.log(`details skipped for ${row.name}: ${e?.message || e}`); }
+    }
     const res = await upsertComp(supa, index, row);
-    if (res.action === 'added') added++;
+    if (res.action === 'added') { added++; console.log(`added ${row.name} (${row.organizer})`); }
     else if (res.action === 'updated') updated++;
     else unchanged++;
   }
-  const lastPage = Number(envelope.last_page) || page;
-  if (page >= lastPage) break;
-  page++;
-}
+} catch (e) { syncError = e; } // housekeeping below still runs; the job fails at the end
 
-// ── 3. auto-close (unstop comps that dropped out of the open search) ──
+// ── 3. status + 4. archive, by date ──────────────────
+// Registration closed → ongoing; competition over → completed; 30 days after
+// that → archived, which drops it from the client's live query.
 const today = isoToday();
-let closed = 0;
+const cutoff = daysAgoIso(30);
+let closed = 0, archived = 0;
 for (const r of existing) {
-  if (r.archived || r.source !== 'unstop' || !r.unstop_id || seen.has(String(r.unstop_id))) continue;
-  if (r.status !== 'completed' && r.deadline && r.deadline < today) {
-    const { error } = await supa.from('competitions').update({ status: 'completed' }).eq('id', r.id);
-    if (!error) closed++;
+  if (r.archived) continue;
+  const end = endDateOf(r);
+  const patch = {};
+  if (r.source === 'unstop' && r.status !== 'completed' && r.deadline && r.deadline < today) {
+    const status = statusFor(r, today);
+    if (status !== r.status) patch.status = status;
   }
+  if (end && end < cutoff) patch.archived = true;
+  if (!Object.keys(patch).length) continue;
+  const { error } = await supa.from('competitions').update(patch).eq('id', r.id);
+  if (error) { console.log(`housekeeping skipped ${r.id}: ${error.message}`); continue; }
+  if (patch.status === 'completed') closed++;
+  if (patch.archived) archived++;
 }
-
-// ── 4. archive old completed comps ───────────────────
-const { data: archivedRows, error: archErr } = await supa.from('competitions')
-  .update({ archived: true })
-  .eq('archived', false)
-  .lt('deadline', daysAgoIso(30))
-  .select('id');
-if (archErr) console.log(`archive skipped: ${archErr.message}`);
-const archived = archivedRows?.length || 0;
 
 // ── 5. queue error GC ────────────────────────────────
 const { data: gcRows } = await supa.from('sync_requests')
@@ -114,4 +120,8 @@ const { data: gcRows } = await supa.from('sync_requests')
 const gcReqs = gcRows?.length || 0;
 
 console.log(`Full sync done — queue:${queued} (${queueErr} err) · added:${added} · updated:${updated} · unchanged:${unchanged} · closed:${closed} · archived:${archived} · reqGC:${gcReqs}`);
+if (syncError) {
+  console.error(`Unstop sync failed: ${syncError?.message || syncError}`);
+  process.exit(1);
+}
 process.exit(0);

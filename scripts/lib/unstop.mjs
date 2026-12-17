@@ -1,35 +1,53 @@
 // Shared Unstop → Supabase logic for scripts/add-unstop.mjs (one link) and
 // scripts/unstop-sync.mjs (bulk + queue). Runs locally and in GitHub Actions
 // with the service-role key (see lib/supa.mjs).
-import { isoDate } from './supa.mjs';
+import { classify } from './relevance.mjs';
 
 // ── Unstop HTTP ──────────────────────────────────────
 const UA = 'CaseTrackerSyncBot/3.0 (+https://github.com/)';
 const SEARCH = 'https://unstop.com/api/public/opportunity/search-result';
 const DETAIL = 'https://unstop.com/api/public/competition';
-export const PAGE_SIZE = 15;
-export const MAX_PAGES = 50;
-export const ALLOWED_SUBTYPES = new Set(['case_competition']);
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export class InvalidUnstopLinkError extends Error {}
 
-export async function fetchSearchPage(page) {
-  const url = new URL(SEARCH);
-  const params = {
-    opportunity: 'competitions', searchTerm: 'case', oppstatus: 'open',
-    usertype: 'students', domain: '1', sortBy: '', orderBy: '', filter_condition: '',
-    page: String(page), per_page: String(PAGE_SIZE),
-  };
-  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
-  const res = await fetch(url, { headers: { Accept: 'application/json', 'User-Agent': UA } });
-  if (!res.ok) throw new Error(`Unstop search failed: ${res.status} ${res.statusText}`);
-  return res.json();
+// One slow or failed response shouldn't cost a whole run.
+async function getWithRetry(url, tries = 3) {
+  for (let i = 1; ; i++) {
+    try {
+      const res = await fetch(url, { headers: { Accept: 'application/json', 'User-Agent': UA }, signal: AbortSignal.timeout(25000) });
+      if (res.ok || res.status === 404 || i === tries) return res;
+    } catch (e) { if (i === tries) throw e; }
+    await pause(1500 * i);
+  }
+}
+
+// Everything open on Unstop right now, deduped by id. Reads the full list
+// rather than searching for a word, because names like "Over The Wall" or
+// "Brandstorm" match no sensible search. Pages shift while we read, so two
+// narrower lists are added to catch anything that slipped between pages.
+export async function fetchOpenListings() {
+  const found = new Map();
+  for (const query of [{ opportunity: 'competitions' }, { opportunity: 'hiring-challenges' }, { opportunity: 'competitions', searchTerm: 'case' }]) {
+    for (let page = 1; page <= 30; page++) {
+      const url = new URL(SEARCH);
+      for (const [k, v] of Object.entries({ oppstatus: 'open', per_page: 100, page, ...query })) url.searchParams.set(k, String(v));
+      const res = await getWithRetry(url);
+      if (!res.ok) throw new Error(`Unstop search failed: ${res.status} ${res.statusText}`);
+      const envelope = (await res.json())?.data ?? {};
+      for (const raw of envelope.data ?? []) if (raw?.id && !found.has(raw.id)) found.set(raw.id, raw);
+      if (!envelope.data?.length || page >= (Number(envelope.last_page) || page)) break;
+      await pause(300);
+    }
+  }
+  // Normally 700+. Far fewer means Unstop changed something: stop loudly (the
+  // failed Action emails the owner) instead of quietly syncing nothing.
+  if (found.size < 100) throw new Error(`Unstop returned only ${found.size} open listings; its API has probably changed.`);
+  return [...found.values()];
 }
 
 export async function fetchDetail(key) {
-  const res = await fetch(`${DETAIL}/${encodeURIComponent(key)}?round_lang=1&getSaasFeatures=true`, {
-    headers: { Accept: 'application/json', 'User-Agent': UA },
-  });
+  const res = await getWithRetry(`${DETAIL}/${encodeURIComponent(key)}?round_lang=1&getSaasFeatures=true`);
   if (res.status === 404) throw new InvalidUnstopLinkError('Unstop could not find that opportunity.');
   if (!res.ok) throw new Error(`Unstop detail failed: ${res.status} ${res.statusText}`);
   const body = await res.json();
@@ -66,13 +84,19 @@ const CDN = 'https://d8it4huxumps7.cloudfront.net';
 export const stripHtml = (h) => String(h || '')
   .replace(/<[^>]*>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&')
   .replace(/&#?\w+;/g, ' ').replace(/\s+/g, ' ').trim();
+// Calendar dates are Indian dates, wherever this runs (GitHub's machines are on UTC).
+const IST = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' });
 export const toIsoDate = (v) => {
   if (!v) return null;
   const d = new Date(v);
-  if (Number.isNaN(d.getTime())) return null;
-  return isoDate(d);
+  return Number.isNaN(d.getTime()) ? null : IST.format(d);
 };
-export const isoToday = () => isoDate(new Date());
+// "Closes 9 July, 00:00" means 8 July is the last day.
+export const lastDay = (v) => {
+  const d = v ? new Date(v) : null;
+  return !d || Number.isNaN(d.getTime()) ? null : IST.format(new Date(d.getTime() - 30 * 60000));
+};
+export const isoToday = () => IST.format(new Date());
 const absImg = (p) => { if (!p) return ''; const s = String(p); return /^https?:\/\//i.test(s) ? s : `${CDN}/${s.replace(/^\/+/, '')}`; };
 
 // Infer theme tags from the title (Unstop's `filters` are eligibility, not themes).
@@ -87,14 +111,35 @@ export const tagsFromTitle = (title) => {
   return tags.length ? tags.slice(0, 4) : ['Strategy'];
 };
 
+// The last date that matters: the competition's end if known, else its deadline.
+// (Registration often closes months before a competition finishes.)
+export const endDateOf = (row) => [row.deadline, ...(row.timeline || []).map((e) => e.date)].filter(Boolean).sort().pop() || null;
+export const statusFor = (row, today = isoToday()) => {
+  if (!row.deadline || row.deadline >= today) return 'open';
+  return endDateOf(row) >= today ? 'ongoing' : 'completed';
+};
+
 // Returns a competitions-table row (snake_case), id = unstop_<id>.
+// Accepts a search result or a detail record; only details carry round names.
 export function normalizeToRow(raw) {
-  const deadline = toIsoDate(raw.end_date || raw.regnRequirements?.end_regn_dt);
+  const ends = lastDay(raw.end_date);
+  const deadline = lastDay(raw.regnRequirements?.end_regn_dt) || ends;
   const min = Number(raw.regnRequirements?.min_team_size) || 0;
   const max = Number(raw.regnRequirements?.max_team_size) || 0;
-  const total = (raw.prizes || []).reduce((s, p) => s + (Number(p?.cash) || Number(p?.amount) || 0), 0);
+  const total = (Array.isArray(raw.prizes) ? raw.prizes : []).reduce((s, p) => s + (Number(p?.cash) || Number(p?.amount) || 0), 0);
   const fee = Number(raw.regnRequirements?.fees) || 0;
-  return {
+  const rounds = (Array.isArray(raw.rounds) ? raw.rounds : [])
+    .filter((r) => r && !r.is_hidden && !r.is_inactive)
+    .map((r) => stripHtml(r.title || r.details?.[0]?.title).slice(0, 90))
+    .filter((t) => t && !/duplicate|ignore|old round|\btest\b/i.test(t))
+    .filter((t, i, all) => all.indexOf(t) === i)
+    .slice(0, 8);
+  const timeline = [
+    ...(deadline ? [{ label: 'Registration closes', date: deadline, time: '', type: 'deadline' }] : []),
+    ...rounds.map((label) => ({ label, type: /final/i.test(label) ? 'finale' : 'round' })),
+    ...(ends && ends !== deadline ? [{ label: 'Competition ends', date: ends, time: '', type: 'event' }] : []),
+  ];
+  const row = {
     id: `unstop_${raw.id}`,
     unstop_id: String(raw.id),
     source: 'unstop',
@@ -108,24 +153,24 @@ export function normalizeToRow(raw) {
     team_size_min: min,
     team_size: max,
     team_size_label: max ? (min && min !== max ? `${min}–${max}` : String(max)) : '',
-    rounds: Array.isArray(raw.rounds) ? raw.rounds.length : 0,
+    rounds: rounds.length,
     deadline,
     prize: total > 0 ? `₹${total.toLocaleString('en-IN')}` : '',
     reg_fee: fee > 0 ? `₹${fee.toLocaleString('en-IN')}` : 'Free',
     eligibility: Array.isArray(raw.filters) ? raw.filters.map((f) => f?.name).filter(Boolean).join(', ') : '',
-    tags: tagsFromTitle(raw.title),
-    status: deadline && deadline < isoToday() ? 'completed' : 'open',
+    tags: classify(raw)?.tags ?? tagsFromTitle(raw.title),
     is_individual: max === 1,
     unconfirmed: false,
     archived: false,
-    timeline: deadline
-      ? [{ label: 'Registration / submission deadline', date: deadline, time: '', type: 'deadline' }]
-      : [],
+    timeline,
   };
+  row.status = statusFor(row);
+  return row;
 }
 
 // ── Dedupe + diff-aware upsert ───────────────────────
 export const VOLATILE = ['deadline', 'status', 'prize', 'register_count', 'views_count'];
+const BOT_LABELS = new Set(['Registration / submission deadline', 'Registration closes', 'Competition ends']);
 const linkId = (link) => String(link || '').match(/unstop\.com\/[^\s?#]*-(\d+)(?:[/?#]|$)/i)?.[1] || null;
 const normName = (s) => String(s || '').trim().toLowerCase();
 
@@ -150,8 +195,10 @@ export function indexExisting(rows) {
   for (const r of rows) {
     const uid = r.unstop_id ? String(r.unstop_id) : linkId(r.external_link);
     if (uid && !byId.has(uid)) byId.set(uid, r);
+    // Names only identify rows that have no Unstop id (typed in by hand): two
+    // colleges can each run a "Case Quest", and those must stay separate.
     const nm = normName(r.name);
-    if (nm && !byName.has(nm)) byName.set(nm, r);
+    if (nm && !uid && !byName.has(nm)) byName.set(nm, r);
   }
   return { byId, byName };
 }
@@ -166,6 +213,15 @@ function updatePatch(row, existing) {
     if (row[f] === '' || row[f] == null) continue;
     if (existing[f] !== row[f]) patch[f] = row[f];
   }
+  // Dates we wrote ourselves may be corrected; a timeline someone edited is left alone.
+  const ours = (existing.timeline || []).every((e) => BOT_LABELS.has(e.label) || (!e.date && ['round', 'finale'].includes(e.type)));
+  if (existing.timeline && ours) {
+    const dated = (t) => JSON.stringify(t.filter((e) => e.date).map((e) => [e.label, e.date]));
+    const keepRounds = row.timeline.some((e) => !e.date) ? row.timeline
+      : [...row.timeline.filter((e) => e.type === 'deadline'), ...existing.timeline.filter((e) => !e.date), ...row.timeline.filter((e) => e.type !== 'deadline')];
+    if (dated(keepRounds) !== dated(existing.timeline)) patch.timeline = keepRounds;
+  }
+  if (existing.tags && row.tags.includes('Flagship') && !existing.tags.includes('Flagship')) patch.tags = ['Flagship', ...existing.tags].slice(0, 5);
   if (!existing.unstop_id) patch.unstop_id = row.unstop_id;
   if (existing.source !== 'unstop') patch.source = 'unstop';
   // Reopened comp that was archived away: pull it back into the live set.
@@ -188,6 +244,5 @@ export async function upsertComp(supa, index, row) {
   const { error } = await supa.from('competitions').upsert(row, { onConflict: 'id', ignoreDuplicates: false });
   if (error) throw new Error(error.message);
   index.byId.set(row.unstop_id, row);
-  index.byName.set(normName(row.name), row);
   return { action: 'added', id: row.id, name: row.name };
 }
