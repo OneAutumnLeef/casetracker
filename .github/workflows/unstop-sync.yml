@@ -12,10 +12,10 @@ on:
   schedule:
     # Which cron fired decides full vs queue-only (via FORCE_FULL below) —
     # never wall-clock, which GitHub's routine 20-minute schedule delays
-    # would silently break.
+    # would silently break. Hourly in total, to stay inside the free
+    # GitHub Actions minutes a private repo gets.
     - cron: "11 0-22/2 * * *" # even UTC hours → FULL sync + housekeeping
     - cron: "11 1-23/2 * * *" # odd hours → queue drain only
-    - cron: "41 * * * *"      # half-hour offset → queue drain only
   workflow_dispatch:
     inputs:
       url:

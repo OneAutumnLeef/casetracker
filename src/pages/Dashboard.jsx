@@ -280,7 +280,7 @@ function AddByLinkModal({ competitions, onClose, onDone }) {
     setBusy(true); setError('');
     try {
       await queueUnstopRequest(u);
-      onDone('Requested — it’ll appear at the next auto-sync (usually within ~30 min).');
+      onDone('Requested — it’ll appear at the next auto-sync (usually within an hour).');
       onClose();
     } catch (e) {
       setError(e?.message === 'offline'
@@ -349,7 +349,7 @@ function AddAnyLinkModal({ competitions, onClose, onDone }) {
     setBusy(true); setError('');
     try {
       await queueLinkRequest(u);
-      onDone('Requested — it’ll be parsed at the next auto-sync (usually within ~30 min) and added flagged for review.');
+      onDone('Requested — it’ll be parsed at the next auto-sync (usually within an hour) and added flagged for review.');
       onClose();
     } catch (e) {
       setError(e?.message === 'offline'

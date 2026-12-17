@@ -47,7 +47,7 @@ Without `VITE_SUPABASE_*` in `.env` it runs in **demo mode** (device-local data,
 
 ## Unstop auto-sync
 The tracker feeds itself from Unstop via [`.github/workflows/unstop-sync.yml`](.github/workflows/unstop-sync.yml):
-- Drains the in-app **Add by link** queue every 30 min; full search sync + housekeeping (auto-close, archive old comps) every 2 h.
+- Drains the in-app **Add by link** queue every hour; full search sync + housekeeping (auto-close, archive old comps) every 2 h.
 - **Diff-aware:** writes only when Unstop's data actually changed, so the bot doesn't spam realtime events at every connected client.
 - Doubles as the **keepalive** that stops the free-tier project from pausing after a week of inactivity.
 - Add a comp *right now*: `node scripts/add-unstop.mjs <unstop-url>`, or GitHub → Actions → Unstop sync → Run workflow → paste the URL.
