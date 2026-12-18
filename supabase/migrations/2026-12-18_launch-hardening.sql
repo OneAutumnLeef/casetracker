@@ -1347,6 +1347,62 @@ grant execute on function
   public.answer_team_request(uuid, boolean), public.cancel_team_request(uuid), public.start_new_batch(text)
   to authenticated, service_role;
 
+-- ── Board activity ───────────────────────────────────
+-- One row per competition, with the moment its teams, places or interests
+-- last changed. The app asks "what changed since I last looked" and reloads
+-- only those competitions, instead of the whole board, every time it opens or
+-- reconnects. Written by the triggers below only; nobody can write it directly.
+-- The time is taken when the change is saved (commit), once per change and
+-- competition, so two saves in different competitions never wait on each other.
+create table if not exists public.board_activity (
+  competition_id text primary key,
+  changed_at     timestamptz not null default clock_timestamp(),
+  tx             bigint not null default 0
+);
+create index if not exists board_activity_changed_idx on public.board_activity (changed_at);
+
+create or replace function public.bump_board() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_comp text;
+begin
+  for v_comp in
+    select distinct c from unnest(case tg_op when 'INSERT' then array[new.competition_id]
+                                             when 'DELETE' then array[old.competition_id]
+                                             else array[new.competition_id, old.competition_id] end) c
+     where c is not null
+  loop
+    insert into public.board_activity as b (competition_id, changed_at, tx)
+    values (v_comp, clock_timestamp(), txid_current())
+    on conflict (competition_id) do update set changed_at = excluded.changed_at, tx = excluded.tx
+      where b.tx is distinct from excluded.tx;
+  end loop;
+  return null;
+end $$;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['teams', 'team_members', 'interests'] loop
+    execute format('drop trigger if exists bump_board on public.%I', t);
+    execute format('create constraint trigger bump_board after insert or update or delete on public.%I deferrable initially deferred for each row execute function public.bump_board()', t);
+  end loop;
+end $$;
+
+alter table public.board_activity enable row level security;
+drop policy if exists board_activity_select on public.board_activity;
+create policy board_activity_select on public.board_activity for select to authenticated using ((select public.can_read()));
+revoke all on public.board_activity from anon, authenticated;
+grant select on public.board_activity to authenticated;
+grant select, insert, update, delete on public.board_activity to service_role;
+
+-- Live updates go only to the people looking at that competition or team.
+-- For a filter to work on deletions too (someone leaving a team), Postgres has
+-- to log the whole old row.
+alter table public.teams        replica identity full;
+alter table public.team_members replica identity full;
+alter table public.interests    replica identity full;
+alter table public.team_tasks   replica identity full;
+
 -- ── Realtime ─────────────────────────────────────────
 -- Live: the board, plus a team's own tasks and requests (the rules above apply,
 -- so only that team receives them). Links, playbook, announcements and the

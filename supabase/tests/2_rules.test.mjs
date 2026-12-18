@@ -339,4 +339,36 @@ head('What the app does today still works')
   r = await as('service', `insert into competitions (id, name, unstop_id, source) values ('unstop_900', 'Bot', '900', 'unstop') on conflict (id) do update set name = excluded.name`); ok('the sync bot adds a competition', !r.error, r)
   r = await as('service', `insert into storage.objects (bucket_id, name) values ('calendar', 'deadlines.ics')`); ok('the sync bot uploads the calendar', !r.error, r); r = await as(OWNER, `insert into storage.objects (bucket_id, name) values ('calendar', 'x.ics')`); ok('no client can, admins included', r.code === '42501', r)
 }
+head('Board activity: the app loads only competitions whose board changed')
+{
+  const at = (c) => one('select changed_at::text from board_activity where competition_id = $1', [c])
+  const tick = () => root('select pg_sleep(0.002)')
+  let a1 = await at('unstop_1'), a2 = await at('unstop_2'); await tick()
+  await as(KIRAN, `insert into interests (competition_id, member_id) values ('unstop_1', 'kiran')`)
+  ok('marking interest moves that competition', (await at('unstop_1')) > (a1 || ''), [a1, await at('unstop_1')])
+  ok('and no other', (await at('unstop_2')) === a2, [a2, await at('unstop_2')])
+  a1 = await at('unstop_1'); await tick()
+  await as(KIRAN, `delete from interests where competition_id = 'unstop_1' and member_id = 'kiran'`)
+  ok('removing it moves it too', (await at('unstop_1')) > a1)
+  const team = (await root('select t.id, t.competition_id c from teams t where exists (select 1 from team_members where team_id = t.id) order by t.id limit 1'))[0]
+  let was = await at(team.c); await tick()
+  let r = await as(OWNER, `update teams set notes = 'board' where id = $1`, [team.id])
+  ok('a team change moves its competition', r.n === 1 && (await at(team.c)) > (was || ''), r)
+  was = await at(team.c); await tick()
+  const seat = (await root('delete from team_members where team_id = $1 returning *', [team.id]))[0]
+  ok('someone leaving moves it', !!seat && (await at(team.c)) > was, seat)
+  was = await at(team.c); await tick()
+  await root('insert into team_members (team_id, member_id) values ($1, $2)', [seat.team_id, seat.member_id])
+  ok('someone joining moves it', (await at(team.c)) > was)
+  a1 = await at('unstop_1'); await tick()
+  await root(`do $$ begin update teams set notes = 'one' where competition_id = 'unstop_1'; update teams set notes = 'two' where competition_id = 'unstop_1'; end $$`)
+  ok('one save that changes many rows: one row, moved once', (await one(`select count(*)::int from board_activity where competition_id = 'unstop_1'`)) === 1 && (await at('unstop_1')) > a1)
+  r = await as(KIRAN, 'select * from board_activity'); ok('a student can read it', r.n > 0, r)
+  r = await as(STRANGER, 'select * from board_activity'); ok('an outsider reads nothing', r.n === 0, r)
+  for (const [what, q] of [['add', `insert into board_activity (competition_id) values ('x')`], ['change', `update board_activity set changed_at = now()`], ['delete', 'delete from board_activity']]) {
+    r = await as(OWNER, q); ok(`nobody can ${what} rows by hand, admins included`, r.code === '42501', r)
+  }
+  ok('it is not sent live to anyone', (await one(`select count(*)::int from pg_publication_tables where tablename = 'board_activity'`)) === 0)
+  ok('deletions can be filtered live: whole old rows on teams, places, interests and tasks', (await one(`select string_agg(relname || '=' || relreplident::text, ',' order by relname) from pg_class where relname in ('teams', 'team_members', 'interests', 'team_tasks') and relnamespace = 'public'::regnamespace`)) === 'interests=f,team_members=f,team_tasks=f,teams=f')
+}
 console.log(`\n${tally.pass} passed, ${tally.fail} failed`); process.exit(tally.fail ? 1 : 0)

@@ -61,7 +61,9 @@ Columns in *italics* are set by the database; sending them is refused or ignored
 
 `done_by`, `created_by`, `actor` and the like are account ids. Match them to `members.user_id`.
 
-**Realtime:** members, competitions, teams, team_members, interests, app_config, team_tasks, team_requests. Fetch the rest when a page opens.
+**board_activity**: everyone reads, nobody writes. `competition_id`, `changed_at`: when that competition's teams, team places or interests last changed, set by triggers when the change is saved. Ask for rows with `changed_at` after the last time you looked (less two minutes), and reload the board of those competitions only. People and competitions have `updated_at` for the same purpose; count them to notice deletions.
+
+**Realtime:** members, competitions, teams, team_members, interests, app_config, team_tasks, team_requests. Fetch the rest when a page opens. Subscribe only to what is on screen, with a filter (`competition_id=in.(…)`, at most 100 values): every change is one message per subscriber, and the free plan allows 100 a second for the whole project. teams, team_members, interests and team_tasks log whole rows, so deletions can be filtered too; their `old` still holds only the key.
 
 **Storage:** bucket `calendar`, file `deadlines.ics`. Public to read, written only with the service key.
 

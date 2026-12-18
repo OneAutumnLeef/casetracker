@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useRef, createContext, useContext, lazy, Suspense } from 'react';
 import { Routes, Route, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
-  subscribeRoster, subscribeCompetitions, subscribeConfig, subscribeRequests, subscribeStatus, retryLoad, networkBack,
+  subscribeRoster, subscribeCompetitions, subscribeConfig, subscribeRequests, subscribeStatus, retryLoad, networkBack, catchUpSoon,
   reconcileSeedCompetitions, allTeamsOf, claimProfile, isDemoMode, demoUser, isAdminUser, APP_VERSION, errorText,
 } from './supabase/services';
 import { subscribeAuth, takeReturnPath, emailAllowed, signOutUser, ALLOWED_EMAIL_DOMAIN } from './supabase/auth';
@@ -86,17 +86,39 @@ export default function App() {
 
   // ── Listener hygiene ───────────────────────────────
   // Idle background tabs use up the limited realtime connections. Detach after
-  // the tab has been hidden for 60s; coming back loads once more. A shorter
-  // look at another tab changes nothing and loads nothing.
+  // the tab has been hidden for 60s; coming back loads what changed meanwhile
+  // (the old database: everything once more). A shorter look at another tab
+  // changes nothing and loads nothing.
+  // A tab left open on a screen nobody is using (a laptop at night) counts
+  // too: after 15 minutes without a touch, click or key it lets go as well,
+  // and the next touch brings it back. Coming back loads only what changed.
   useEffect(() => {
-    let timer;
+    let timer, idleTimer, idle = false, lastUse = 0;
+    const IDLE = 15 * 60000;
+    const idleSoon = () => {
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => { idle = true; setPaused(true); }, IDLE);
+    };
     const onVis = () => {
       clearTimeout(timer);
-      if (document.hidden) timer = setTimeout(() => setPaused(true), 60000);
-      else setPaused(false);
+      if (document.hidden) { clearTimeout(idleTimer); timer = setTimeout(() => setPaused(true), 60000); }
+      else { idle = false; setPaused(false); idleSoon(); }
     };
+    const onUse = () => {
+      if (idle) { idle = false; setPaused(false); }
+      if (Date.now() - lastUse < 5000) return;
+      lastUse = Date.now();
+      idleSoon();
+    };
+    const uses = ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll'];
     document.addEventListener('visibilitychange', onVis);
-    return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', onVis); };
+    uses.forEach((e) => document.addEventListener(e, onUse, { passive: true, capture: true }));
+    idleSoon();
+    return () => {
+      clearTimeout(timer); clearTimeout(idleTimer);
+      document.removeEventListener('visibilitychange', onVis);
+      uses.forEach((e) => document.removeEventListener(e, onUse, { capture: true }));
+    };
   }, []);
 
   useEffect(() => {
@@ -119,6 +141,10 @@ export default function App() {
     ];
     return () => unsubs.forEach((u) => u && u());
   }, [uid, paused]);
+
+  // Lists and other whole-season pages are not live: moving between pages
+  // loads what changed, at most every three minutes.
+  useEffect(() => { catchUpSoon(); }, [location.pathname]);
 
   // Say something when the first load takes long, instead of a silent splash.
   const waiting = user === undefined || (!!uid && loading);

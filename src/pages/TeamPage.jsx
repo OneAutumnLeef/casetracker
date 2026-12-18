@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import { useAppData } from '../App';
 import {
-  updateTeam, subscribeTasks, addTasks, updateTask, deleteTask, fetchLinks, addLink, deleteLink,
+  updateTeam, subscribeTasks, watchBoard, addTasks, updateTask, deleteTask, fetchLinks, addLink, deleteLink,
   answerRequest, cancelRequest, joinTeam, requestToJoin, mustAsk, errorText,
 } from '../supabase/services';
 import Avatar from '../components/Avatar';
@@ -35,6 +35,9 @@ export default function TeamPage() {
     for (const c of competitions) if (c.teams?.[id]) return { comp: c, team: { id, competitionId: c.id, ...c.teams[id] } };
     return null;
   }, [competitions, id]);
+  // The team's competition is live while the page is open.
+  const compId = found?.comp.id;
+  useEffect(() => (compId ? watchBoard({ comps: [compId] }) : undefined), [compId]);
 
   if (loading) return <div className="animate-fade-up"><p className="muted">Loading…</p></div>;
   // The old database has no team pages: the competition page has the team.

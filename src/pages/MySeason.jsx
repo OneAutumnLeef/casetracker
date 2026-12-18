@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { CalendarClock, Check, ChevronRight, Circle, Sparkles, Users, UserSearch } from 'lucide-react';
 import { useAppData } from '../App';
 import {
-  answerRequest, updateTeam, fetchTasks, updateTask, teamsArray, errorText,
+  answerRequest, updateTeam, fetchTasks, updateTask, teamsArray, errorText, watchBoard,
 } from '../supabase/services';
 import Avatar from '../components/Avatar';
 import ProfileModal from '../components/ProfileModal';
@@ -38,6 +38,8 @@ export default function MySeason() {
   const myTeams = useMemo(() => competitions.flatMap((c) => teamsArray(c)
     .filter((t) => t.memberIds?.includes(me.id)).map((t) => ({ ...t, comp: c }))), [competitions, me.id]);
   const teamKey = myTeams.map((t) => t.id).sort().join(',');
+  // My own teams are live while this page is open.
+  useEffect(() => watchBoard({ teams: teamKey ? teamKey.split(',') : [] }), [teamKey]);
 
   // Tasks are private to each team, so they are read when this page opens
   // and again when it comes back into view.

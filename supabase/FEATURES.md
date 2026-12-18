@@ -9,7 +9,7 @@ Rules for all of it:
 
 - **Phone first.** Most of the batch opens this from a WhatsApp link. 360 px wide, thumb-sized targets, no hover-only controls.
 - **Old database.** Until `config.upgraded` is true, hide these features completely. Nothing may break.
-- **Free plan.** 200 live connections, 100 live messages a second, 5 GB a month (SCALING.md). Playbook, links and announcements are fetched when a page opens, never live.
+- **Free plan.** 200 live connections, 100 live messages a second, 5 GB a month (SCALING.md). Playbook, links and announcements are fetched when a page opens, never live. The board is live only where someone is looking at it (a competition, a team, your own teams); the app keeps a copy on the device and loads only what changed when it opens. A new feature that is live for everyone, or that loads a whole table on every open, will not fit.
 - **Same look.** Use the existing components, colours and class names. No redesign, no new dependency.
 - **Words.** Plain, short, for someone new. No em dashes. Errors shown as written in the contract, never raw database text.
 - **Honest.** Past seasons say "usually", with how many seasons that is based on. Never present a guess as a date.

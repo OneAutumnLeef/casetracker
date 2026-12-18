@@ -305,13 +305,13 @@ async function fetchAll(build, signal) {
 
 // Large id lists are chunked — .in() puts every id in the GET query string,
 // and an unbounded archive would eventually overflow URL limits.
-async function fetchAllIn(table, ids, orderCols, signal) {
+async function fetchAllIn(table, ids, orderCols, signal, cols = '*') {
   const CHUNK = 150;
   const out = [];
   for (let i = 0; i < ids.length; i += CHUNK) {
     const slice = ids.slice(i, i + CHUNK);
     out.push(...await fetchAll(() => {
-      let q = supabase.from(table).select('*').in('competition_id', slice);
+      let q = supabase.from(table).select(cols).in('competition_id', slice);
       orderCols.forEach((c) => { q = q.order(c); });
       return q;
     }, signal));
@@ -337,6 +337,15 @@ async function loadRequests() {
 let requestsTimer = null;
 const requestsSoon = () => { clearTimeout(requestsTimer); requestsTimer = setTimeout(() => loadRequests().catch(() => {}), 600); };
 
+// Only the columns the app uses: these two tables are most of the board.
+const TM_COLS = 'team_id,member_id,competition_id,created_at';
+const INT_COLS = 'competition_id,member_id';
+const fetchBoardOf = (ids, signal) => Promise.all([
+  fetchAllIn('teams', ids, ['id'], signal),
+  fetchAllIn('team_members', ids, ['team_id', 'member_id'], signal, TM_COLS),
+  fetchAllIn('interests', ids, ['competition_id', 'member_id'], signal, INT_COLS),
+]);
+
 async function refetchAll(signal) {
   hold();
   try {
@@ -346,12 +355,13 @@ async function refetchAll(signal) {
       supabase.from('app_config').select('*').abortSignal(signal).retry(false).maybeSingle().then(throwIfError),
     ]);
     const compIds = compRows.map((c) => c.id);
-    const [teams, tms, ints, reqs] = await Promise.all([
-      fetchAllIn('teams', compIds, ['id'], signal),
-      fetchAllIn('team_members', compIds, ['team_id', 'member_id'], signal),
-      fetchAllIn('interests', compIds, ['competition_id', 'member_id'], signal),
-      cfg && 'current_batch' in cfg ? fetchRequests(signal) : [],
-    ]);
+    const isNew = !!cfg && 'current_batch' in cfg;
+    // Where each competition's board stood, read before the board itself, so
+    // a change saved in between is caught by the next "what changed" check.
+    const versions = isNew && !deltaOff
+      ? await fetchAllIn('board_activity', compIds, ['competition_id'], signal, 'competition_id,changed_at').catch((e) => { if (isMissing(e)) deltaOff = true; else throw e; return null; })
+      : null;
+    const [[teams, tms, ints], reqs] = await Promise.all([fetchBoardOf(compIds, signal), isNew ? fetchRequests(signal) : []]);
     if (signal.aborted) throw new Error('timeout');
     cache.members = new Map(memRows.map((r) => [r.id, r]));
     cache.comps = new Map(compRows.map((r) => [r.id, r]));
@@ -360,6 +370,10 @@ async function refetchAll(signal) {
     cache.interests = new Map(ints.map((r) => [`${r.competition_id}|${r.member_id}`, r]));
     if (reqs) cache.requests = new Map(reqs.map((r) => [r.id, r]));
     cache.config = cfg || null;
+    boardSeen = new Map((versions || []).map((v) => [v.competition_id, v.changed_at]));
+    marks = versions ? {
+      members: newest(memRows, 'updated_at'), comps: newest(compRows, 'updated_at'), board: newest(versions, 'changed_at'),
+    } : null;
     loaded = true;
     // Row security hides everything from an account it does not accept, so a
     // load that "works" but brings back nothing at all means no access.
@@ -367,6 +381,170 @@ async function refetchAll(signal) {
   } finally {
     release();
   }
+}
+
+// ── Loading only what changed (new database) ────────
+// Opening the app, coming back to it and reconnecting used to load the whole
+// board (about 160 KB at 500 people and 150 competitions). On the new database
+// the app keeps what it has, also on this device between visits, and asks for
+// what changed since: people and competitions by their change time, and the
+// board of each competition whose board_activity time moved. Deletions are
+// caught by counting (people, competitions) and by reloading a changed
+// competition's board whole (teams, places, interests).
+const MARGIN = 120000; // also re-read the two minutes before, for saves still in flight then
+let marks = null; // newest change times seen, as the database wrote them
+let boardSeen = new Map(); // competition id → the board_activity time its board was loaded at
+let deltaOff = false; // no board_activity table after all: always load everything
+const canDelta = () => loaded && !!marks && upgraded() && !deltaOff;
+const newest = (rows, col, was = null) => rows.reduce((m, r) => (r[col] && (!m || stamp(r[col]) > stamp(m)) ? r[col] : m), was);
+const since = (mark) => new Date(mark ? Date.parse(String(mark).replace(/\.\d+/, '')) - MARGIN : 0).toISOString();
+const withSignal = (q, signal) => (signal ? q.abortSignal(signal).retry(false) : q);
+const countOf = (res) => { throwIfError(res); return typeof res.count === 'number' ? res.count : null; };
+
+function dropBoard(ids) {
+  const set = new Set(ids);
+  for (const map of [cache.teams, cache.tm, cache.interests]) for (const [k, r] of map) if (set.has(r.competition_id)) map.delete(k);
+  ids.forEach((id) => boardSeen.delete(id));
+}
+// Reload the boards of these competitions whole. versions: [{ competition_id, changed_at }]
+async function loadBoards(ids, versions, signal) {
+  ids = [...new Set(ids)].filter((id) => cache.comps.has(id));
+  if (!ids.length) return;
+  const [teams, tms, ints] = await fetchBoardOf(ids, signal);
+  if (signal?.aborted) throw new Error('timeout');
+  dropBoard(ids);
+  teams.forEach((r) => cache.teams.set(r.id, r));
+  tms.forEach((r) => cache.tm.set(`${r.team_id}|${r.member_id}`, r));
+  ints.forEach((r) => cache.interests.set(`${r.competition_id}|${r.member_id}`, r));
+  for (const v of versions) if (ids.includes(v.competition_id)) boardSeen.set(v.competition_id, v.changed_at);
+}
+// Rows the count says are missing or extra: compare ids, then fetch what is missing.
+async function reconcile(table, map, count, signal, archivedToo = true) {
+  if (count === null || map.size === count) return { gone: [], added: [] };
+  const ids = await fetchAll(() => { let q = supabase.from(table).select('id').order('id'); if (!archivedToo) q = q.eq('archived', false); return q; }, signal);
+  const there = new Set(ids.map((r) => r.id));
+  const gone = [...map.keys()].filter((id) => !there.has(id));
+  gone.forEach((id) => map.delete(id));
+  const missing = [...there].filter((id) => !map.has(id));
+  for (let i = 0; i < missing.length; i += 150) {
+    const rows = throwIfError(await withSignal(supabase.from(table).select('*').in('id', missing.slice(i, i + 150)), signal));
+    rows.forEach((r) => map.set(r.id, r));
+  }
+  return { gone, added: missing };
+}
+
+async function refreshChanged(signal) {
+  hold();
+  try {
+    const [memRows, memCount, compRows, compCount, versions, cfg, reqs] = await Promise.all([
+      fetchAll(() => supabase.from('members').select('*').gte('updated_at', since(marks.members)).order('id'), signal),
+      withSignal(supabase.from('members').select('id', { count: 'exact', head: true }), signal).then(countOf),
+      fetchAll(() => supabase.from('competitions').select('*').gte('updated_at', since(marks.comps)).order('id'), signal),
+      withSignal(supabase.from('competitions').select('id', { count: 'exact', head: true }).eq('archived', false), signal).then(countOf),
+      fetchAll(() => supabase.from('board_activity').select('competition_id,changed_at').gte('changed_at', since(marks.board)).order('competition_id'), signal),
+      withSignal(supabase.from('app_config').select('*').maybeSingle(), signal).then(throwIfError),
+      fetchRequests(signal),
+    ]);
+    if (signal?.aborted) throw new Error('timeout');
+    // No settings row: this account may not read any more (banned, or the
+    // email pattern changed). The full load says so; the copy goes.
+    if (!cfg) {
+      marks = null;
+      try { localStorage.removeItem(BOARD_CACHE_KEY); } catch { /* no storage */ }
+      await refetchAll(signal);
+      return;
+    }
+    memRows.forEach((r) => cache.members.set(r.id, r));
+    await reconcile('members', cache.members, memCount, signal);
+    const need = [];
+    for (const r of compRows) {
+      if (r.archived) { if (cache.comps.delete(r.id)) dropBoard([r.id]); continue; }
+      if (!cache.comps.has(r.id)) need.push(r.id); // new, or back from the archive
+      cache.comps.set(r.id, r);
+    }
+    const fixed = await reconcile('competitions', cache.comps, compCount, signal, false);
+    dropBoard(fixed.gone);
+    need.push(...fixed.added);
+    for (const v of versions) if (cache.comps.has(v.competition_id) && boardSeen.get(v.competition_id) !== v.changed_at) need.push(v.competition_id);
+    await loadBoards(need, versions, signal);
+    if (reqs) cache.requests = new Map(reqs.map((r) => [r.id, r]));
+    cache.config = cfg || null;
+    marks = {
+      members: newest(memRows, 'updated_at', marks.members),
+      comps: newest(compRows, 'updated_at', marks.comps),
+      board: newest(versions, 'changed_at', marks.board),
+    };
+  } finally {
+    release();
+  }
+}
+
+// Bring the competitions now on screen up to date, if their board moved.
+async function freshen(ids) {
+  if (!canDelta()) return;
+  ids = [...new Set(ids)].filter((id) => cache.comps.has(id));
+  if (!ids.length) return;
+  hold();
+  try {
+    const versions = throwIfError(await supabase.from('board_activity').select('competition_id,changed_at').in('competition_id', ids));
+    await loadBoards(versions.filter((v) => boardSeen.get(v.competition_id) !== v.changed_at).map((v) => v.competition_id), versions);
+  } catch { /* the next open or reconnect catches up */ } finally { release(); }
+}
+
+// ── A copy on this device ────────────────────────────
+// So opening the app again loads only what changed. Per account, dropped on
+// sign-out and after ten days.
+const KEEP_DAYS = 10;
+const BOARD_CACHE_KEY = 'casetracker-board';
+let forgetOnSignOut = () => {
+  forgetOnSignOut = () => {};
+  supabase.auth.onAuthStateChange((event) => {
+    if (event === 'SIGNED_OUT') { try { localStorage.removeItem(BOARD_CACHE_KEY); } catch { /* no storage */ } }
+  });
+};
+const CACHE_VERSION = `${APP_VERSION}.1`;
+let hydrating = null;
+let saveTimer = null;
+const myUid = () => supabase.auth.getSession().then(({ data }) => data.session?.user?.id || null, () => null);
+async function hydrate() {
+  try {
+    const raw = localStorage.getItem(BOARD_CACHE_KEY);
+    if (!raw || loaded) return;
+    const saved = JSON.parse(raw);
+    const uid = await myUid();
+    if (loaded) return;
+    if (!uid || saved.user !== uid || saved.v !== CACHE_VERSION || Date.now() - saved.at > KEEP_DAYS * 864e5) {
+      localStorage.removeItem(BOARD_CACHE_KEY);
+      return;
+    }
+    cache.members = new Map(saved.members.map((r) => [r.id, r]));
+    cache.comps = new Map(saved.comps.map((r) => [r.id, r]));
+    cache.teams = new Map(saved.teams.map((r) => [r.id, r]));
+    cache.tm = new Map(saved.tm.map((r) => [`${r.team_id}|${r.member_id}`, r]));
+    cache.interests = new Map(saved.interests.map((r) => [`${r.competition_id}|${r.member_id}`, r]));
+    cache.config = saved.config;
+    marks = saved.marks;
+    boardSeen = new Map(saved.boardSeen);
+    loaded = true;
+    emit();
+  } catch { /* a bad copy: load everything */ }
+}
+function saveSoon() {
+  if (saveTimer || !canDelta()) return;
+  saveTimer = setTimeout(async () => {
+    saveTimer = null;
+    const uid = await myUid();
+    if (!uid || !canDelta()) return;
+    try {
+      const body = JSON.stringify({
+        v: CACHE_VERSION, user: uid, at: Date.now(), marks, boardSeen: [...boardSeen], config: cache.config,
+        members: [...cache.members.values()], comps: [...cache.comps.values()],
+        teams: [...cache.teams.values()], tm: [...cache.tm.values()], interests: [...cache.interests.values()],
+      });
+      if (body.length > 3500000) localStorage.removeItem(BOARD_CACHE_KEY); // too big for the browser's space; load it each time
+      else localStorage.setItem(BOARD_CACHE_KEY, body);
+    } catch { try { localStorage.removeItem(BOARD_CACHE_KEY); } catch { /* no storage */ } }
+  }, 3000);
 }
 
 const teamsMissing = new Set(); // competitions back from the archive whose teams are not loaded yet
@@ -402,6 +580,11 @@ const tableHandlers = {
   team_requests: (e) => {
     if (e.eventType !== 'DELETE' && e.new.status === 'pending') cache.requests.set(e.new.id, e.new);
     else cache.requests.delete((e.eventType === 'DELETE' ? e.old : e.new).id);
+    // Accepted: someone joined a team, maybe me into a team I don't watch yet.
+    if (e.eventType === 'UPDATE' && e.new.status === 'accepted' && !e.local) {
+      const comp = cache.teams.get(e.new.team_id)?.competition_id;
+      if (comp) setTimeout(() => freshen([comp]), random(500, 2000));
+    }
   },
 };
 const BOARD_TABLES = ['members', 'competitions', 'teams', 'team_members', 'interests', 'app_config'];
@@ -493,14 +676,20 @@ function load() {
   inFlight = job;
   lastLoadAt = Date.now();
   setStatus({ busy: true });
-  job.done = refetchAll(job.abort.signal).then(() => null, (e) => e).then((error) => {
+  job.done = Promise.resolve(hydrating)
+    .then(() => (canDelta() ? refreshChanged(job.abort.signal) : refetchAll(job.abort.signal)))
+    .then(() => null, (e) => e).then((error) => {
     clearTimeout(timeout);
     if (inFlight !== job) return; // the engine stopped meanwhile
     inFlight = null;
+    if (error && isMissing(error) && canDelta()) deltaOff = true; // no board_activity: load everything from now on
     if (!error) {
       failures = 0;
       setStatus({ load: 'ok', busy: false });
+      if (channel && channelIsFull && canDelta()) { closeChannel(); openChannel(); } // the board is live per page now
       openRequestChannel();
+      rewatch();
+      saveSoon();
     } else {
       setStatus({ load: 'failed', busy: false, ...(isBlocked(error) ? { problem: 'blocked' } : {}) });
       scheduleLoad(Math.min(60000, 4000 * 2 ** failures++) * random(0.5, 1.5));
@@ -534,11 +723,16 @@ let joined = false;
 let restarts = 0;
 let dropTimers = [];
 
+let channelIsFull = false;
 function openChannel() {
   // A fresh name each time: an old channel that is still closing must not be reused.
   const ch = supabase.channel(`casetracker-db-${++channelNo}`);
   channel = ch;
-  for (const table of BOARD_TABLES) {
+  // On the new database every change no longer goes to everyone: the board is
+  // live only where someone is looking (watchBoard), the rest is caught up by
+  // "what changed" loads. Until the database is known, everything, as before.
+  channelIsFull = !canDelta();
+  for (const table of channelIsFull ? BOARD_TABLES : ['app_config']) {
     ch.on('postgres_changes', { event: '*', schema: 'public', table }, (payload) => {
       if (ch !== channel) return; // stale channel — already torn down
       handleEvent(table, payload);
@@ -599,8 +793,14 @@ function reopen() {
 function startEngine() {
   if (channel) return;
   lastLoadAt = 0;
-  openChannel();
-  scheduleLoad(JOIN_WAIT); // don't hold the page up if joining is slow or impossible
+  forgetOnSignOut();
+  if (!loaded && !hydrating) hydrating = hydrate();
+  Promise.resolve(hydrating).then(() => {
+    if (!engineUsers || channel) return;
+    openChannel();
+    rewatch();
+    scheduleLoad(JOIN_WAIT); // don't hold the page up if joining is slow or impossible
+  });
 }
 function stopEngine() {
   clearTimeout(loadTimer);
@@ -611,7 +811,88 @@ function stopEngine() {
   const old = requestChannel;
   requestChannel = null;
   if (old) supabase.removeChannel(old);
+  closeWatch();
   setStatus({ busy: false, live: true });
+}
+
+// ── Live only for what is on screen (new database) ───
+// A competition page watches its competition, a team page its team's
+// competition, My season the person's own teams. One channel for all of them,
+// remade when the set changes. Each page asks for its competitions to be
+// brought up to date when it opens, and again whenever the channel (re)joins.
+const watched = { comps: new Map(), teams: new Map() }; // id → how many pages watch it
+let watchChannel = null;
+let watchKey = '';
+let watchTimer = null;
+const watchedComps = () => [...watched.comps.keys(),
+  ...[...watched.teams.keys()].map((t) => cache.teams.get(t)?.competition_id).filter(Boolean)];
+
+export function watchBoard({ comps = [], teams = [] } = {}) {
+  if (isDemoMode()) return () => {};
+  const count = (map, ids, d) => ids.filter(Boolean).forEach((id) => {
+    const n = (map.get(id) || 0) + d;
+    if (n > 0) map.set(id, n); else map.delete(id);
+  });
+  count(watched.comps, comps, 1); count(watched.teams, teams, 1);
+  clearTimeout(watchTimer);
+  watchTimer = setTimeout(rewatch, 300);
+  freshen([...comps, ...teams.map((t) => cache.teams.get(t)?.competition_id)]);
+  return () => {
+    count(watched.comps, comps, -1); count(watched.teams, teams, -1);
+    clearTimeout(watchTimer);
+    watchTimer = setTimeout(rewatch, 300);
+  };
+}
+// Whether a filtered DELETE (someone leaving a team, an interest taken back)
+// reaches us depends on how Realtime treats deletions under the access rules,
+// which its documentation leaves open. So while something is watched and the
+// tab is on screen, ask once a minute which watched competitions changed
+// (about 100 bytes) and reload only those.
+let watchPoll = null;
+function closeWatch() {
+  const old = watchChannel;
+  watchChannel = null; watchKey = '';
+  clearInterval(watchPoll); watchPoll = null;
+  if (old) supabase.removeChannel(old);
+}
+function rewatch() {
+  clearTimeout(watchTimer);
+  if (!channel || !canDelta()) { closeWatch(); return; }
+  const comps = [...watched.comps.keys()].sort().slice(0, 100);
+  const teams = [...watched.teams.keys()].sort().slice(0, 100);
+  const key = `${comps.join(',')}|${teams.join(',')}`;
+  if (key === watchKey) return;
+  closeWatch();
+  if (!comps.length && !teams.length) return;
+  watchKey = key;
+  const ch = supabase.channel(`casetracker-watch-${++channelNo}`);
+  watchChannel = ch;
+  const on = (table, filter) => ch.on('postgres_changes', { event: '*', schema: 'public', table, filter }, (payload) => {
+    if (ch === watchChannel) handleEvent(table, payload);
+  });
+  if (comps.length) {
+    const inComps = `in.(${comps.join(',')})`;
+    on('competitions', `id=${inComps}`);
+    on('teams', `competition_id=${inComps}`);
+    on('team_members', `competition_id=${inComps}`);
+    on('interests', `competition_id=${inComps}`);
+  }
+  if (teams.length) {
+    const inTeams = `in.(${teams.join(',')})`;
+    on('teams', `id=${inTeams}`);
+    on('team_members', `team_id=${inTeams}`);
+  }
+  ch.subscribe((state) => { if (ch === watchChannel && state === 'SUBSCRIBED') freshen(watchedComps()); });
+  watchPoll = setInterval(() => { if (ch === watchChannel && !document.hidden) freshen(watchedComps()); }, 60000);
+}
+
+// Pages that show the whole season (lists, people, the map) call this when
+// they open: at most every three minutes, load what changed.
+let lastCatchUp = 0;
+export function catchUpSoon() {
+  if (!canDelta() || !channel || inFlight || Date.now() - Math.max(lastLoadAt, lastCatchUp) < 180000) return;
+  lastCatchUp = Date.now();
+  scheduleLoad(random(200, 1500));
 }
 function engineSub(kind, cb) {
   listeners[kind].add(cb);
@@ -828,8 +1109,8 @@ export async function fetchArchivedCompetitions() {
   const ids = comps.map((c) => c.id);
   const [teams, tms, ints] = await Promise.all([
     fetchAllIn('teams', ids, ['id']),
-    fetchAllIn('team_members', ids, ['team_id', 'member_id']),
-    fetchAllIn('interests', ids, ['competition_id', 'member_id']),
+    fetchAllIn('team_members', ids, ['team_id', 'member_id'], undefined, TM_COLS),
+    fetchAllIn('interests', ids, ['competition_id', 'member_id'], undefined, INT_COLS),
   ]);
   return shapeFetched(comps, teams, tms, ints);
 }
@@ -847,8 +1128,8 @@ const fetchCompetitionRows = async (id) => {
   const [comp, teams, tms, ints] = await Promise.all([
     supabase.from('competitions').select('*').eq('id', id).maybeSingle(),
     supabase.from('teams').select('*').eq('competition_id', id),
-    supabase.from('team_members').select('*').eq('competition_id', id),
-    supabase.from('interests').select('*').eq('competition_id', id),
+    supabase.from('team_members').select(TM_COLS).eq('competition_id', id),
+    supabase.from('interests').select(INT_COLS).eq('competition_id', id),
   ]);
   return [throwIfError(comp), throwIfError(teams), throwIfError(tms), throwIfError(ints)];
 };
@@ -1253,11 +1534,12 @@ export function subscribeTasks(teamId, callback, onError = () => {}) {
   let ch = null;
   let joinedOnce = false; // after a drop, catch up on what was missed
   if (!isDemoMode()) {
-    // Supabase sends deletes without a filter and with only the id.
+    // Deletes come with only the id. The new database logs whole rows, so they
+    // can be filtered to this team; the old one sends every team's.
     ch = supabase.channel(`team-tasks-${teamId}-${++channelNo}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'team_tasks', filter: `team_id=eq.${teamId}` }, (p) => putTask(rowToTask(p.new)))
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'team_tasks', filter: `team_id=eq.${teamId}` }, (p) => putTask(rowToTask(p.new)))
-      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'team_tasks' }, (p) => { if (p.old?.id) dropTask(p.old.id); })
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'team_tasks', ...(upgraded() ? { filter: `team_id=eq.${teamId}` } : {}) }, (p) => { if (p.old?.id) dropTask(p.old.id); })
       .subscribe((state) => { if (state === 'SUBSCRIBED' && joinedOnce) fetchNow(); joinedOnce = true; });
   }
   const onShow = () => { if (!document.hidden) fetchNow(); };

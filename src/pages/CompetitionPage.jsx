@@ -8,7 +8,7 @@ import { useAppData } from '../App';
 import {
   getCompetition, refreshCompetition, subscribeCompetition, teamsArray, addTeam, updateTeam, deleteTeam, moveMemberToTeam,
   joinTeam, leaveTeam, mustAsk, requestToJoin, cancelRequest, answerRequest, applyTeamAssignments, newTeamId, deleteCompetition, setInterest, errorText,
-  ADDING_NEEDS_A_YES, loadTeamsIfMissing,
+  ADDING_NEEDS_A_YES, loadTeamsIfMissing, watchBoard,
 } from '../supabase/services';
 import {
   ArrowLeft, Plus, Trash2, ExternalLink, Users, Calendar, Award, Edit3, AlertCircle,
@@ -97,6 +97,8 @@ export default function CompetitionPage() {
 
   // Just back from the archive: its teams load now, not in a few seconds.
   useEffect(() => { if (inLiveList) loadTeamsIfMissing(id); }, [id, inLiveList]);
+  // Live while it is on screen.
+  useEffect(() => (inLiveList ? watchBoard({ comps: [id] }) : undefined), [id, inLiveList]);
 
   // Wait for the live list first, or every shared link would load twice.
   useEffect(() => {

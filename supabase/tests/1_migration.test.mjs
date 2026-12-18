@@ -14,6 +14,7 @@ const catalog = async (t) => {
     column_grants: `select table_name, column_name, grantee, privilege_type from information_schema.column_privileges where table_schema = 'public' and grantee in ('anon', 'authenticated') order by 1, 2, 3, 4`,
     function_grants: `select routine_name, grantee from information_schema.routine_privileges where routine_schema = 'public' and grantee in ('anon', 'authenticated', 'PUBLIC') and routine_name not in (select proname from pg_proc where prorettype = 'trigger'::regtype) order by 1, 2`,
     realtime: `select tablename from pg_publication_tables order by 1`,
+    replica_identity: `select relname, relreplident from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' order by 1`,
   }
   const out = {}
   for (const [k, s] of Object.entries(q)) out[k] = (await t.root(s)).map((r) => JSON.stringify(r))
