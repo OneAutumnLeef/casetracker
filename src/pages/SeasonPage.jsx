@@ -28,13 +28,13 @@ export default function SeasonPage() {
   return (
     <div className="animate-fade-up">
       <div className="page-header">
-        <h1 className="hero-title">Season.</h1>
+        <h1 className="hero-title">Season</h1>
         <p>When the big competitions usually open, June to May. These dates come from past seasons, so treat them as a guide.</p>
       </div>
 
       <div className="ss-month-nav">
         <button className="btn btn-secondary" aria-label={`Back to ${monthName(months[(at + 11) % 12].month)}`} onClick={() => setAt((at + 11) % 12)}><ChevronLeft size={18} /></button>
-        <strong aria-live="polite">{monthName(current.month)}{current.month === thisMonth ? ' (now)' : ''}</strong>
+        <strong aria-live="polite">{monthName(current.month)}{current.month === thisMonth ? <span className="ss-now-word"> (now)</span> : ''}</strong>
         <button className="btn btn-secondary" aria-label={`On to ${monthName(months[(at + 1) % 12].month)}`} onClick={() => setAt((at + 1) % 12)}><ChevronRight size={18} /></button>
       </div>
 
@@ -43,21 +43,26 @@ export default function SeasonPage() {
           <section key={m.month} className={`ss-month${m.month === thisMonth ? ' now' : ''}${i === at ? ' shown' : ''}`} aria-label={monthName(m.month)}>
             <div className="ss-month-head">
               <h2>{monthName(m.month)}</h2>
-              {m.month === thisMonth && <span className="mini-tag">Now</span>}
+              {m.month === thisMonth && <span className="mini-tag ss-now">Now</span>}
+              <span className="ss-month-count">{m.entries.length === 1 ? '1 opens' : `${m.entries.length} open`}</span>
             </div>
-            {m.entries.length === 0 && <p className="ss-month-empty">Nothing big usually opens this month.</p>}
-            {m.entries.map((e) => (
-              <div key={e.series.key} className="ss-entry">
-                <span className="ss-company">{e.series.company}</span>
-                <Link to={`/playbook/${e.series.key}`} className="ss-entry-name">{e.series.name}</Link>
-                <span className="ss-line">{e.line}</span>
-                {e.open && (
-                  <Link to={`/competition/${e.open.id}`} className="btn btn-secondary slim ss-open-link">
-                    Open now, {closes(e.open, today)} <ArrowRight size={13} />
-                  </Link>
-                )}
-              </div>
-            ))}
+            <div className="ss-month-body">
+              {m.entries.length === 0 && <p className="ss-month-empty">Nothing big usually opens this month.</p>}
+              {m.entries.map((e) => (
+                <div key={e.series.key} className={`ss-entry${e.open ? ' is-open' : ''}`}>
+                  <span className="ss-entry-main">
+                    <span className="ss-company">{e.series.company}</span>
+                    <Link to={`/playbook/${e.series.key}`} className="ss-entry-name">{e.series.name}</Link>
+                  </span>
+                  <span className="ss-line">{e.line}</span>
+                  {e.open && (
+                    <Link to={`/competition/${e.open.id}`} className="btn btn-secondary slim ss-open-link">
+                      Open now, {closes(e.open, today)} <ArrowRight size={14} />
+                    </Link>
+                  )}
+                </div>
+              ))}
+            </div>
           </section>
         ))}
       </div>

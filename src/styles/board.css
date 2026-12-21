@@ -1,0 +1,105 @@
+/* The competitions board: a timetable of departures.
+   Phone: [flap] [name, organiser, facts, you]. Desktop: real columns. */
+
+.board-header { display: grid; gap: 4px; }
+
+.dep-board { border-top: 3px solid var(--ink); }
+.dep-head { display: none; }
+.dep-row {
+  position: relative; display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 0 14px; align-items: start;
+  padding: 14px 4px 14px 0; border-bottom: 1px solid var(--hair); color: inherit; text-decoration: none;
+  transition: background-color var(--t);
+}
+.dep-row:hover { background: var(--sheet); }
+.dep-row:active { background: var(--paper-2); }
+.dep-row > .flap { justify-self: center; margin-top: 2px; }
+.dep-row.mine { box-shadow: inset 4px 0 0 var(--ink); }
+.dep-row.mine > .flap { margin-left: 4px; }
+
+.dep-logo { display: none; }
+.dep-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.dep-kicker { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 3px; }
+.dep-name { font-size: 1.0625rem; font-weight: 700; line-height: 1.25; color: var(--ink); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.dep-org { font-size: 0.875rem; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dep-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; margin-top: 4px; }
+.dep-facts .badge.rounds { display: none; }
+.you-row { display: flex; min-width: 0; margin-top: 6px; }
+.dep-col { display: none; }
+.dep-batch { color: var(--ink-3); font-size: 0.8125rem; }
+.interest-count { display: inline-flex; align-items: center; gap: 3px; }
+.interest-count svg { color: var(--signal); }
+
+/* Phone: the batch count sits under the facts, to the right. */
+@media (max-width: 899px) {
+  .dep-row .dep-batch { display: flex; gap: 10px; grid-column: 2; justify-content: flex-start; margin-top: 6px; font-weight: 700; }
+  .dep-row .dep-batch:empty { display: none; }
+}
+
+/* Loading rows */
+.dep-skel .flap-tile { color: var(--ink-3); }
+.skel-line { display: block; height: 12px; margin: 4px 0; }
+.skel-line.w40 { width: 40%; } .skel-line.w60 { width: 60%; height: 16px; } .skel-line.w80 { width: 80%; }
+
+/* Desktop: a real timetable with columns and a header row. */
+@media (min-width: 900px) {
+  .dep-head, .dep-row {
+    grid-template-columns: 84px 44px minmax(0, 1fr) 72px minmax(110px, 170px) 116px 112px;
+    gap: 0 18px; align-items: center;
+  }
+  .dep-head {
+    display: grid; padding: 8px 12px 8px 0; border-bottom: 2px solid var(--ink);
+    font-family: var(--display); font-weight: 800; font-size: 0.9375rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2);
+  }
+  .dep-head > span:first-child { text-align: center; }
+  .dep-row { padding: 14px 12px 14px 0; }
+  .dep-logo {
+    position: relative; display: grid; place-items: center; width: 44px; height: 44px; overflow: hidden; border-radius: var(--r);
+    background: var(--sheet); border: 1px solid var(--hair);
+  }
+  .dep-logo .comp-img { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: contain; padding: 3px; background: var(--sheet); }
+  .dep-logo .monogram { font-family: var(--display); font-weight: 900; font-size: 1.125rem; color: var(--ink-2); }
+  .dep-facts { display: none; }
+  .dep-col { display: block; font-size: 0.9375rem; min-width: 0; }
+  .dep-size { font-weight: 700; }
+  .dep-prize { font-weight: 700; overflow-wrap: anywhere; }
+  .dep-when { font-family: var(--display); font-weight: 800; font-size: 1.125rem; text-transform: uppercase; letter-spacing: 0.04em; }
+  .dep-row.urgent .dep-when { color: var(--signal); }
+  .dep-row.past .dep-when, .dep-row.none .dep-when { color: var(--ink-3); }
+  .dep-batch { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; text-align: right; font-size: 0.875rem; }
+  .dep-name { font-size: 1.125rem; -webkit-line-clamp: 1; }
+}
+
+/* ── Needs you ─────────────────────────────────────── */
+.attention { margin: 0 0 24px; border: 2px solid var(--ink); border-radius: var(--r); background: var(--sheet); }
+.attention-head {
+  display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: var(--taxi); color: var(--ink); border-bottom: 2px solid var(--ink);
+  font-family: var(--display); font-weight: 900; font-size: 1.125rem; letter-spacing: 0.06em; text-transform: uppercase;
+}
+.attention-list { display: flex; flex-direction: column; }
+.attention-row { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; min-height: 52px; padding: 8px 12px; border-bottom: 1px solid var(--hair); }
+.attention-row:last-child { border-bottom: none; }
+.attention-row:hover { background: var(--paper); }
+.attention-name { min-width: 0; color: var(--ink); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.attention-todo { font-size: 0.875rem; font-weight: 700; color: var(--signal); }
+
+/* ── Archive and the "missing" strip ─────────────────── */
+.archive-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin: 0 0 16px; }
+.missing-strip { display: none; }
+.chip-rail.themes { margin-bottom: 16px; }
+.overview-stats { margin-bottom: 20px; }
+
+@media (max-width: 720px) {
+  .overview-stats { display: none; }
+  /* The first departure matters more than the header: keep what's above it short. */
+  .lede-more { display: none; }
+  .board-header { margin-bottom: 12px; padding-bottom: 10px; }
+  .ticker { margin-inline: -16px; border-radius: 0; margin-bottom: 14px; }
+  .attention { margin: 0 -2px 14px; }
+  .attention-head { padding: 3px 12px; }
+  .attention-row { grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; padding: 7px 12px; }
+  .attention-row .attention-name { order: -2; white-space: normal; line-height: 1.3; }
+  .attention-row .attention-todo { order: -1; }
+  .missing-strip { display: flex; flex-direction: column; gap: 10px; margin-top: 28px; padding-top: 14px; border-top: 3px solid var(--ink); font-family: var(--display); font-weight: 800; font-size: 1.375rem; text-transform: uppercase; letter-spacing: 0.02em; }
+  .missing-actions { display: flex; gap: 8px; }
+  .missing-actions .btn { flex: 1 1 0; font-family: var(--font); letter-spacing: 0; text-transform: none; }
+}

@@ -185,7 +185,7 @@ export default function CompetitionFormModal({ competition, onClose, onSaved }) 
           <div className="tl-editor" role="group" aria-labelledby="tl-head">
             {timeline.map((r, i) => (
               <div key={i} className="tl-edit-row">
-                <span className="tl-edit-dot" style={{ background: eventType(r.type).color }} />
+                <span className={`tl-edit-dot ${r.type || 'event'}`} aria-hidden="true" />
                 <input className="form-input slim" placeholder="Step (e.g. Round 1: Quiz)" aria-label={`Step ${i + 1}`} value={r.label} onChange={(e) => setRow(i, 'label', e.target.value)} />
                 <input className="form-input slim tl-edit-date" type="date" aria-label={`Date of step ${i + 1}`} value={r.date} onChange={(e) => setRow(i, 'date', e.target.value)} />
                 <select className="form-input slim tl-edit-type" aria-label={`Kind of step ${i + 1}`} value={r.type} onChange={(e) => setRow(i, 'type', e.target.value)}>

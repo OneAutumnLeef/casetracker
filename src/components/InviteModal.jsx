@@ -33,6 +33,7 @@ export default function InviteModal({ comp, team, person = null, people = [], on
     try {
       await answerRequest(comp.id, { id: theyAsked, teamId: team.id, memberId }, true);
       onDone?.(`${who?.name || 'They'} is now in ${team.name}.`);
+      try { navigator.vibrate?.(12); } catch { /* no vibration here */ }
       onClose();
     } catch (e) { setError(errorText(e, 'That didn’t save. Please try again.')); setSaving(false); }
   };
@@ -40,6 +41,7 @@ export default function InviteModal({ comp, team, person = null, people = [], on
   return (
     <Modal onClose={onClose} title={person ? `Invite ${person.name}` : `Invite someone to ${team.name}`}>
       <div className="form-grid">
+        <p className="modal-route"><span className="route-label">From</span> <strong>{team.name}</strong> <span className="route-label">to</span> <strong>{who?.name || 'someone without a team'}</strong></p>
         <p className="muted sm">They get your invite on their My season page and can say yes or no.</p>
         {!person && (
           <div className="form-group">

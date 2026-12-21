@@ -29,9 +29,10 @@ export default function CalendarSubscribe() {
     if (ok) setTimeout(() => setCopied(''), 2500);
   };
   return (
-    <div className="ss-subscribe">
+    <div className="ss-subscribe" data-tour="subscribe">
+      <span className="ss-subscribe-mark" aria-hidden="true"><CalendarClock size={22} /></span>
       <div className="ss-subscribe-text">
-        <strong><CalendarClock size={16} /> Big deadlines in your own calendar</strong>
+        <strong>Big deadlines in your own calendar</strong>
         {ready === false
           ? <span>Being set up. It will be ready after the next update, within two hours.</span>
           : <span>Last days to register for the flagship competitions. It updates by itself. On an iPhone or in Outlook, copy the link and add it as a calendar subscription.</span>}

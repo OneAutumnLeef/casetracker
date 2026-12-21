@@ -25,12 +25,12 @@ export default function AnnouncementBanner() {
   const hide = () => { dismissAnnouncement(a.id); setHidden((h) => new Set([...h, a.id])); };
   return (
     <div className="ss-announce" role="status">
-      <Megaphone size={18} aria-hidden="true" />
+      <span className="ss-announce-label"><Megaphone size={16} aria-hidden="true" /> Notice</span>
       <div className="ss-announce-text">
         <p>{a.body}</p>
         {url && <a href={url} target="_blank" rel="noopener noreferrer">Open the link</a>}
       </div>
-      <button className="icon-btn" aria-label="Hide this announcement" title="Hide" onClick={hide}><X size={16} /></button>
+      <button className="btn-icon ss-announce-x" aria-label="Hide this announcement" title="Hide" onClick={hide}><X size={18} /></button>
     </div>
   );
 }

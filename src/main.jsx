@@ -1,8 +1,9 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
-import App from './App';
+// Base styles first, so every page's own stylesheet comes after them.
 import './index.css';
+import App from './App';
 
 // Router basename follows the build's base (GitHub Pages: /casetracker,
 // Firebase Hosting: /) so one codebase serves both deploy targets.

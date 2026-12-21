@@ -61,8 +61,8 @@ export default function AdminPage() {
 
   return (
     <div className="animate-fade-up">
-      <div className="page-header">
-        <h1 className="hero-title">Admin.</h1>
+      <div className="page-header admin-head">
+        <h1 className="hero-title">Admin</h1>
         <p>Settings for the whole batch. Changes reach everyone straight away.</p>
       </div>
 
@@ -100,9 +100,9 @@ function AdminsPanel({ config, user, toast, save }) {
       <div className="admin-list">
         {adminEmails.map((e) => (
           <div key={e} className="admin-row">
-            <span>{e}{e === (user.email || '').toLowerCase() ? ' (you)' : ''}</span>
+            <span className="admin-cell"><span className="admin-main">{e}</span>{e === (user.email || '').toLowerCase() && <span className="status-pill">You</span>}</span>
             <button
-              className="icon-btn danger" title="Remove admin"
+              className="icon-btn danger" title="Remove admin" aria-label={`Remove ${e} as admin`}
               onClick={async () => {
                 if (adminEmails.length <= 1) return toast('You can’t remove the last admin.');
                 const me = e === (user.email || '').toLowerCase();
@@ -115,7 +115,7 @@ function AdminsPanel({ config, user, toast, save }) {
         ))}
       </div>
       <div className="admin-add">
-        <input className="form-input slim" placeholder="name@email.iimcal.ac.in" value={email}
+        <input className="form-input slim" type="email" aria-label="Email of the new admin" placeholder="name@email.iimcal.ac.in" value={email}
           onChange={(e) => setEmail(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
         <button className="btn btn-secondary" onClick={add}><Plus size={14} /> Add</button>
       </div>
@@ -137,7 +137,7 @@ function FailedLinksPanel() {
     <div className="panel">
       <h3 className="panel-title with-action">
         <span><Link2 size={16} /> Links that could not be added</span>
-        <button className="icon-btn" title="Check again" onClick={load}><RefreshCw size={14} /></button>
+        <button className="icon-btn" title="Check again" aria-label="Check again" onClick={load}><RefreshCw size={14} /></button>
       </h3>
       <p className="muted sm">Someone asked to add these, but the hourly sync could not read them. Add them by hand with New competition.</p>
       <div className="admin-list scroll">
@@ -188,7 +188,7 @@ function BatchPanel({ config, members, allMembers, save }) {
       {upgraded ? (
         <>
           <div className="admin-add">
-            <input className="form-input slim" placeholder={currentBatch ? 'Name of the next batch' : 'This batch, e.g. 2026-28'} value={name} maxLength={40}
+            <input className="form-input slim" aria-label={currentBatch ? 'Name of the next batch' : 'Name of this batch'} placeholder={currentBatch ? 'Name of the next batch' : 'This batch, e.g. 2026-28'} value={name} maxLength={40}
               onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && next && !taken && setAsking(true)} />
             <button className="btn btn-secondary" disabled={!next || taken} onClick={() => setAsking(true)}>{currentBatch ? 'Start new batch' : 'Name this batch'}</button>
           </div>
@@ -265,7 +265,7 @@ function AccessPanel({ config, user, allMembers, save }) {
         <label className="form-label">Oldest version that may still be used</label>
         <p className="muted sm">This is version {APP_VERSION}. People with an older one are asked to reload the page.</p>
         <div className="admin-add">
-          <input className="form-input slim" type="number" min="1" max={APP_VERSION} value={minVer} onChange={(e) => setMinVer(e.target.value)} />
+          <input className="form-input slim" type="number" aria-label="Oldest version that may still be used" min="1" max={APP_VERSION} value={minVer} onChange={(e) => setMinVer(e.target.value)} />
           <button className="btn btn-secondary" disabled={!versionOk} onClick={() => save(() => updateConfig({ minClientVersion: version }), 'Saved.')}>Set</button>
         </div>
         {!versionOk && <p className="sm warn-text" style={{ marginTop: 8 }}>Use a number from 1 to {APP_VERSION}. A higher one would lock everyone out, because no newer version exists yet.</p>}
@@ -285,19 +285,19 @@ function ClaimsPanel({ claimed, banned, save }) {
     <div className="panel">
       <h3 className="panel-title">Linked accounts</h3>
       <p className="muted sm">{claimed.length} {claimed.length === 1 ? 'person has' : 'people have'} picked their name. If someone picked the wrong one, unlink it. If someone can’t pick theirs because of a wrong email, edit that person in Community. A banned account can’t use the app.</p>
-      <input className="form-input slim" placeholder="Search…" value={search} onChange={(e) => setSearch(e.target.value)} />
+      <input className="form-input slim admin-search" type="search" aria-label="Search linked accounts" placeholder="Search…" value={search} onChange={(e) => setSearch(e.target.value)} />
       <div className="admin-list scroll">
         {shown.map((m) => {
           const isBanned = banned.includes(m.uid);
           return (
             <div key={m.id} className="admin-row">
-              <span>{m.name} <em className="muted sm">{m.email}</em></span>
+              <span className="admin-cell"><span className="admin-main">{m.name}</span> <em className="admin-sub">{m.email}</em>{isBanned && <span className="status-pill warn">Banned</span>}</span>
               <span className="admin-row-actions">
-                <button className="icon-btn" title="Unlink this account"
+                <button className="icon-btn" title="Unlink this account" aria-label={`Unlink the account from ${m.name}`}
                   onClick={() => confirm(`Unlink the account ${m.email || ''} from ${m.name}? They can pick a name again.`) && save(() => releaseProfile(m.id), `${m.name} is unlinked.`)}>
                   <UserMinus size={14} />
                 </button>
-                <button className={`icon-btn${isBanned ? '' : ' danger'}`} title={isBanned ? 'Unban' : 'Ban account'}
+                <button className={`icon-btn${isBanned ? ' on' : ' danger'}`} title={isBanned ? 'Unban' : 'Ban account'} aria-label={isBanned ? `Unban ${m.name}` : `Ban ${m.name}`}
                   onClick={() => confirm(isBanned ? `Let ${m.name} use the app again?` : `Ban ${m.name}? They can’t see or change anything any more.`)
                     && save(() => setBanned(m.uid, !isBanned), isBanned ? `${m.name} can use the app again.` : `${m.name} is banned.`)}>
                   <Ban size={14} />
@@ -315,7 +315,7 @@ function ClaimsPanel({ claimed, banned, save }) {
           <div className="admin-list">
             {orphans.map((uid) => (
               <div key={uid} className="admin-row">
-                <span>Account <em className="muted sm">{uid.slice(0, 8)}…</em></span>
+                <span className="admin-cell"><span className="admin-main">Account</span> <em className="admin-sub">{uid.slice(0, 8)}…</em></span>
                 <button className="btn btn-secondary slim" onClick={() => confirm('Let this account use the app again?') && save(() => setBanned(uid, false), 'That account can use the app again.')}>
                   Unban
                 </button>

@@ -56,7 +56,7 @@ function PlaybookList() {
   return (
     <div className="animate-fade-up">
       <div className="page-header">
-        <h1 className="hero-title">Playbook.</h1>
+        <h1 className="hero-title">Playbook</h1>
         <p>What seniors learned from each competition, year after year. Read before you start, and add yours when you are done.</p>
       </div>
       <div className="toolbar">
@@ -78,14 +78,17 @@ function PlaybookList() {
         </div>
       ) : (
         <div className="ss-list">
+          <div className="ss-list-head" aria-hidden="true"><span>Competition</span><span>When it opens</span><span>Notes</span></div>
           {rows.map((r) => (
             <Link key={r.key} to={`/playbook/${r.key}`} className="ss-card">
-              {r.company && <span className="ss-company">{r.company}</span>}
-              <span className="ss-card-name">{r.name}</span>
+              <span className="ss-card-main">
+                {r.company && <span className="ss-company">{r.company}</span>}
+                <span className="ss-card-name">{r.name}</span>
+              </span>
               {r.line && <span className="ss-line">{r.line}</span>}
               {!error && (
-                <span className="ss-card-foot">
-                  <span className="mini-tag count">{r.notes === 0 ? 'No notes yet' : `${r.notes} note${r.notes === 1 ? '' : 's'}`}</span>
+                <span className={`ss-card-foot${r.notes === 0 ? ' none' : ''}`}>
+                  {r.notes === 0 ? 'No notes yet' : <><b>{r.notes}</b> note{r.notes === 1 ? '' : 's'}</>}
                 </span>
               )}
             </Link>
@@ -122,9 +125,9 @@ function PlaybookSeries({ seriesKey }) {
       <Link to="/playbook" className="back-link ss-back"><ArrowLeft size={16} /> All competitions</Link>
       <div className="page-header">
         {company && <span className="ss-company">{company}</span>}
-        <h1 className="section-title" style={{ marginTop: 6 }}>{name}</h1>
+        <h1 className="hero-title ss-series-title">{name}</h1>
         {open && (
-          <Link to={`/competition/${open.id}`} className="btn btn-secondary slim ss-open-link" style={{ marginTop: 14 }}>
+          <Link to={`/competition/${open.id}`} className="btn btn-secondary slim ss-open-link ss-open-top">
             <span className="status-pill open as-is">Open now</span> {open.name} <ArrowRight size={14} />
           </Link>
         )}
@@ -136,7 +139,7 @@ function PlaybookSeries({ seriesKey }) {
         <>
           {known?.seasons?.length > 0 && (
             <section className="ss-section">
-              <h2 className="section-title sm" style={{ marginBottom: 14 }}>Past seasons</h2>
+              <div className="ss-section-head"><h2 className="section-title sm">Past seasons</h2></div>
               <SeriesFacts series={known} />
             </section>
           )}
@@ -146,7 +149,7 @@ function PlaybookSeries({ seriesKey }) {
               <button className="btn btn-primary slim" onClick={write}><Plus size={14} /> Add a note</button>
             </div>
             {notes?.length > 0 && (
-              <div className="ss-kinds" style={{ marginBottom: 14 }} role="group" aria-label="Show notes of one kind">
+              <div className="ss-kinds ss-filter" role="group" aria-label="Show notes of one kind">
                 <button className={`filter-chip subtle${kind ? '' : ' active'}`} aria-pressed={!kind} onClick={() => setKind('')}>All</button>
                 {NOTE_KINDS.map((k) => {
                   const n = notes.filter((x) => x.kind === k.value).length;

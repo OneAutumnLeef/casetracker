@@ -23,7 +23,7 @@ export default function Modal({ onClose, title, children }) {
 
   return (
     <div className="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="glass modal" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} ref={boxRef}>
+      <div className="modal" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} ref={boxRef}>
         <div className="modal-header">
           <h2 id={titleId}>{title}</h2>
           <button className="btn-icon" onClick={onClose} aria-label="Close" title="Close"><X size={18} /></button>

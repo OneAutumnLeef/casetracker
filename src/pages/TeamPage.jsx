@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, lazy, Suspense } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import {
-  ArrowLeft, Check, Crown, ExternalLink, Link2, ListChecks, Lock, LogIn, Mail, Plus, Send, Share2, Trash2, Users, X,
+  ArrowLeft, Check, Crown, ExternalLink, Lock, LogIn, Mail, Plus, Send, Share2, Trash2, Users, X,
 } from 'lucide-react';
 import { useAppData } from '../App';
 import {
@@ -9,13 +9,15 @@ import {
   answerRequest, cancelRequest, joinTeam, requestToJoin, mustAsk, errorText,
 } from '../supabase/services';
 import Avatar from '../components/Avatar';
+import Seats from '../components/Seats';
+import Countdown from '../components/Countdown';
 import Timeline from '../components/Timeline';
 import InviteModal from '../components/InviteModal';
 import { WordPicker } from '../components/ProfileModal';
 import { StageSelect, RoundStepper, NotesBox } from '../components/TeamBits';
 import { FINAL_STAGES, usualSteps, whenText, istLocalInput, fromLocalInput } from '../nextUp';
 import { SKILL_SUGGESTIONS, LOOKING_MAX, cleanList } from '../teammates';
-import { deadlineInfo, formatDate, safeUrl, sectionLabel } from '../utils';
+import { formatDate, safeUrl, sectionLabel } from '../utils';
 
 const FinishedNote = lazy(() => import('../components/SeasonSlots').then((m) => ({ default: m.FinishedNote })));
 
@@ -68,7 +70,6 @@ function TeamSpace({ comp, team, inTeam }) {
   const people = (team.memberIds || []).map((mid) => byId.get(mid)).filter(Boolean);
   const max = comp.teamSize || 0;
   const full = max > 0 && people.length >= max;
-  const dl = deadlineInfo(comp.deadline);
 
   const save = async (patch) => {
     try {
@@ -98,10 +99,13 @@ function TeamSpace({ comp, team, inTeam }) {
 
       <header className="space-head">
         <Link to={`/competition/${comp.id}`} className="space-comp">{comp.name}</Link>
-        <h1 className="space-title">{team.name} {team.locked && <Lock size={18} aria-label="Locked" />}</h1>
+        <h1 className="space-title">{team.name} {team.locked && <span className="locked-plate"><Lock size={14} /> Locked</span>}</h1>
         <div className="space-meta">
-          <span className={`deadline-tag ${dl.tone}`}>{comp.deadline ? `${formatDate(comp.deadline, { day: 'numeric', month: 'short' })} · ${dl.label}` : 'No deadline yet'}</span>
-          <span className="badge"><Users size={12} /> {people.length}{max > 0 ? `/${max}` : ''}</span>
+          <Countdown comp={comp} />
+          <span className="space-berth">
+            <Seats members={people} size={max} min={comp.teamSizeMin || 0} stampKey={inTeam ? team.id : undefined} />
+            <span className="size-badge" aria-hidden="true">{people.length}{max > 0 ? `/${max}` : ''}</span>
+          </span>
         </div>
         <div className="space-controls">
           <StageSelect team={team} save={save} />
@@ -195,7 +199,11 @@ function RequestRow({ r, m, comp, canAdd, toast, showError }) {
   const [busy, setBusy] = useState(false);
   const reply = async (accept) => {
     setBusy(true);
-    try { await answerRequest(comp.id, r, accept); toast(accept ? `${m?.name || 'They'} is in your team now.` : `You said no to ${m?.name || 'them'}.`); }
+    try {
+      await answerRequest(comp.id, r, accept);
+      toast(accept ? `${m?.name || 'They'} is in your team now.` : `You said no to ${m?.name || 'them'}.`);
+      if (accept) { try { navigator.vibrate?.(12); } catch { /* no vibration here */ } }
+    }
     catch (e) { showError(e, 'Your answer didn’t save. Please try again.'); setBusy(false); }
   };
   return (
@@ -248,7 +256,7 @@ function Tasks({ comp, team, people, showError, toast }) {
 
   return (
     <section className="space-block">
-      <h2 className="space-block-title"><ListChecks size={17} /> Tasks {tasks && <span className="count-badge">{open} open</span>}</h2>
+      <h2 className="space-block-title">Tasks {tasks && <span className="count-badge">{open} open</span>}</h2>
       {loadError && <p className="form-error" role="alert">{loadError}</p>}
       {tasks === null && !loadError && <p className="muted sm">Loading…</p>}
       {tasks?.length === 0 && (
@@ -270,7 +278,6 @@ function Tasks({ comp, team, people, showError, toast }) {
                   <span className="task-meta">
                     {KINDS.find((k) => k.value === t.kind)?.label || 'Task'}
                     {!Number.isNaN(at) && <span className={late ? 'late' : ''}> · {whenText(at, now)}</span>}
-                    {' · '}
                     <select className="task-who" aria-label={`Who does ${t.title}`} value={t.assigneeId} onChange={(e) => change(t, { assigneeId: e.target.value })}>
                       <option value="">Nobody yet</option>
                       {people.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
@@ -339,7 +346,7 @@ function Links({ team, showError }) {
   };
   return (
     <section className="space-block">
-      <h2 className="space-block-title"><Link2 size={17} /> Links</h2>
+      <h2 className="space-block-title">Links</h2>
       {links?.length === 0 && <p className="muted sm">The deck, the shared drive, the submission form: keep them here, for the team only.</p>}
       {links?.length > 0 && (
         <ul className="link-list">
@@ -431,10 +438,16 @@ function PublicTeam({ comp, team }) {
       <Link to={`/competition/${comp.id}`} className="back-link"><ArrowLeft size={16} /> {comp.name}</Link>
       <header className="space-head">
         <Link to={`/competition/${comp.id}`} className="space-comp">{comp.name}</Link>
-        <h1 className="space-title">{team.name} {team.locked && <Lock size={18} aria-label="Locked" />}</h1>
-        <div className="space-meta"><span className="badge"><Users size={12} /> {people.length}{max > 0 ? `/${max}` : ''}</span></div>
+        <h1 className="space-title">{team.name} {team.locked && <span className="locked-plate"><Lock size={14} /> Locked</span>}</h1>
+        <div className="space-meta">
+          <span className="space-berth">
+            <Seats members={people} size={max} min={comp.teamSizeMin || 0} />
+            <span className="size-badge" aria-hidden="true">{people.length}{max > 0 ? `/${max}` : ''}</span>
+          </span>
+        </div>
       </header>
       <section className="space-block">
+        <h2 className="space-block-title">People</h2>
         <div className="space-people">
           {people.map((m) => (
             <div key={m.id} className="space-person">
@@ -450,6 +463,7 @@ function PublicTeam({ comp, team }) {
         {team.lookingFor?.length > 0 && <div className="word-tags"><span className="muted sm">Looking for</span>{team.lookingFor.map((w) => <span key={w} className="word-tag match">{w}</span>)}</div>}
       </section>
       <section className="space-block">
+        <h2 className="space-block-title">Join this team</h2>
         {!me ? (
           <button className="btn btn-primary" onClick={openClaim}>Find my name first</button>
         ) : asked ? (

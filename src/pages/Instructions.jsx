@@ -1,3 +1,7 @@
+import { useEffect, useState } from 'react';
+import { MousePointer2, Play } from 'lucide-react';
+import { useAppData } from '../App';
+
 const STEPS = [
   {
     n: '01', title: 'Sign in and pick your name',
@@ -29,21 +33,62 @@ const STEPS = [
   },
 ];
 
+// The steps as a route: each one a station on a line, numbered on a board tile.
 export default function Instructions() {
+  const { startTour, openFilm } = useAppData();
+  // Which stop is being read, for the route map beside the steps.
+  const [here, setHere] = useState(STEPS[0].n);
+  useEffect(() => {
+    if (!('IntersectionObserver' in window)) return undefined;
+    const io = new IntersectionObserver((entries) => {
+      const seen = entries.filter((e) => e.isIntersecting).sort((x, y) => x.boundingClientRect.top - y.boundingClientRect.top)[0];
+      if (seen) setHere(seen.target.id.slice(5));
+    }, { rootMargin: '-25% 0px -60% 0px' });
+    document.querySelectorAll('.route-stop').forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, []);
   return (
     <div className="animate-fade-up">
       <div className="page-header">
-        <h1 className="hero-title">How it works.</h1>
+        <h1 className="hero-title">How it works</h1>
         <p>One place for the whole batch to follow case competitions and form teams.</p>
       </div>
-      <div className="guide-grid">
-        {STEPS.map((s) => (
-          <section key={s.n} className="guide-card">
-            <span className="guide-step">{s.n}</span>
-            <h3 className="card-title">{s.title}</h3>
-            <ul className="guide-list">{s.body.map((b, i) => <li key={i}>{b}</li>)}</ul>
-          </section>
-        ))}
+
+      <div className="help-lead">
+        <button type="button" className="film-thumb" onClick={openFilm} aria-label="Watch the film, 36 seconds">
+          <img src="https://derajyojith.dev/films/casetracker.jpg" alt="" loading="lazy" decoding="async" width="1600" height="900" />
+          <span className="film-play" aria-hidden="true"><Play size={18} fill="currentColor" /></span>
+          <span className="film-time" aria-hidden="true">0:36</span>
+        </button>
+        <div className="help-lead-text">
+          <p className="help-lead-line">New here? Take the tour, or watch the film first</p>
+          <div className="help-actions">
+            <button type="button" className="btn btn-primary" onClick={startTour}><MousePointer2 size={17} /> Take the tour</button>
+            <button type="button" className="btn btn-secondary" onClick={openFilm}><Play size={16} /> Watch the film</button>
+          </div>
+        </div>
+      </div>
+
+      <div className="route-wrap">
+        <ol className="route guide-grid">
+          {STEPS.map((s) => (
+            <li key={s.n} id={`step-${s.n}`} className="route-stop guide-card">
+              <span className="route-num guide-step" aria-hidden="true">{s.n}</span>
+              <div className="route-body">
+                <h2 className="route-title"><span className="sr-only">Step {Number(s.n)}: </span>{s.title}</h2>
+                <ul className="guide-list">{s.body.map((b, i) => <li key={i}>{b}</li>)}</ul>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <nav className="route-map" aria-label="Steps">
+          <p className="route-map-head">The route</p>
+          <ol>
+            {STEPS.map((s) => (
+              <li key={s.n}><a href={`#step-${s.n}`} className={here === s.n ? 'here' : undefined} aria-current={here === s.n ? 'step' : undefined} onClick={(e) => { e.preventDefault(); document.getElementById(`step-${s.n}`)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); }}><b>{s.n}</b> {s.title}</a></li>
+            ))}
+          </ol>
+        </nav>
       </div>
     </div>
   );

@@ -29,10 +29,12 @@ const PastSeasons = lazy(() => import('../components/SeasonSlots').then((m) => (
 const FinishedNote = lazy(() => import('../components/SeasonSlots').then((m) => ({ default: m.FinishedNote })));
 import BatchPicker from '../components/BatchPicker';
 import {
-  composition, deadlineInfo, formatDate, domainColor, domainAbbr, domainCounts, sectionsIn, sectionLabel, inBatch, safeUrl,
-  colorForName, initials, isFlagship,
+  composition, deadlineInfo, formatDate, domainAbbr, domainCounts, sectionsIn, sectionLabel, inBatch, safeUrl,
+  initials, isFlagship,
 } from '../utils';
-import Countdown, { urgency } from '../components/Countdown';
+import { urgency } from '../components/Countdown';
+import Flap, { boardFor } from '../components/Flap';
+import Seats from '../components/Seats';
 
 const shuffle = (arr) => {
   const a = [...arr];
@@ -239,6 +241,7 @@ export default function CompetitionPage() {
     try {
       await answerRequest(id, request, accept);
       showToast(accept ? `${name} is now in ${team.name}.` : `You said no to ${name}.`);
+      if (accept) { try { navigator.vibrate?.(12); } catch { /* no vibration here */ } }
     } catch (e) { showError(e, 'Your answer didn’t save. Please try again.'); }
   };
   // What the button on a team card does for me, and why it can't when it can't.
@@ -440,36 +443,61 @@ export default function CompetitionPage() {
 
   const dl = deadlineInfo(competition.deadline);
   const fullTeams = teams.filter((t) => maxSize > 0 && (t.memberIds?.length || 0) >= maxSize).length;
+  // The departure board for this one competition: days on the flaps, then the facts.
+  const board = boardFor(competition);
+  const closesOn = competition.deadline ? formatDate(competition.deadline, { weekday: 'short', day: 'numeric', month: 'short' }) : '';
+  const sizeText = competition.isIndividual ? 'Solo' : String(competition.teamSizeLabel || competition.teamSize || 'Varies');
+  const prizeText = competition.prize && competition.prize !== 'TBA' ? competition.prize : 'TBA';
+  const titleSize = (competition.name || '').length > 60 ? ' longer' : (competition.name || '').length > 34 ? ' long' : '';
 
   return (
-    <div className="animate-fade-up">
+    <div className="animate-fade-up comp-detail">
       <Link to="/competitions" className="back-link"><ArrowLeft size={16} /> All competitions</Link>
 
       <header className="detail-head">
-        <div className="detail-logo" style={{ '--mono': colorForName(competition.organizer || competition.name) }}>
-          <span className="monogram" aria-hidden="true">{initials(competition.organizer || competition.name)}</span>
-          {competition.imageUrl && <img className="detail-img" src={competition.imageUrl} alt="" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}
-        </div>
         <div className="detail-head-body">
           <div className="comp-topline">
             <span className={`status-pill ${competition.status || 'upcoming'}`}>{competition.status || 'upcoming'}</span>
             {isFlagship(competition) && <span className="status-pill flagship"><Star size={12} /> Flagship</span>}
           </div>
-          <h1 className={`detail-title${(competition.name || '').length > 38 ? ' long' : ''}`}>{competition.name}</h1>
+          <h1 className={`detail-title${titleSize}`}>{competition.name}</h1>
           {competition.organizer && <p className="detail-org">{competition.organizer}</p>}
+        </div>
+        <div className="detail-logo" aria-hidden="true">
+          <span className="monogram">{initials(competition.organizer || competition.name)}</span>
+          {competition.imageUrl && <img className="detail-img" src={competition.imageUrl} alt="" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}
         </div>
       </header>
 
-      <div className="key-facts">
-        <Countdown comp={competition} big dateFormat={{ weekday: 'short', day: 'numeric', month: 'short' }} />
-        <span className="badge"><Users size={13} /> {competition.isIndividual ? 'Individual' : (competition.teamSizeLabel || competition.teamSize || 'Team size varies')}</span>
-        {competition.prize && competition.prize !== 'TBA' && <span className="badge strong"><Award size={13} /> {competition.prize}</span>}
-      </div>
+      <dl className="key-facts board-dark">
+        <div className="fact fact-flap">
+          <dt className="sr-only">Registration</dt>
+          <dd><Flap {...board} id={competition.id} board="detail" size="big" /></dd>
+        </div>
+        <div className="fact fact-closes">
+          <dt className="fact-label">{board.tone === 'past' ? 'Closed' : 'Closes'}</dt>
+          <dd className="fact-value">{closesOn || 'No date yet'}</dd>
+        </div>
+        <div className="fact">
+          <dt className="fact-label">Team</dt>
+          <dd className="fact-value">{sizeText}</dd>
+        </div>
+        <div className="fact">
+          <dt className="fact-label">Prize</dt>
+          <dd className={`fact-value prize${prizeText.length > 14 ? ' wordy' : ''}`}>{prizeText}</dd>
+        </div>
+        <div className="fact">
+          <dt className="fact-label">Rounds</dt>
+          <dd className="fact-value">{competition.rounds || 'TBA'}</dd>
+        </div>
+      </dl>
 
       <div className="interest-bar">
-        <span className="interest-info">
-          <Heart size={16} /> <strong>{interestedIds.size}</strong> interested{interestedFreeCount > 0 ? ` · ${interestedFreeCount} still free` : ''}
-        </span>
+        <p className="interest-info">
+          <Heart size={18} aria-hidden="true" />
+          <span className="interest-num">{interestedIds.size}</span>
+          <span>interested{interestedFreeCount > 0 ? <> · <strong>{interestedFreeCount}</strong> still free</> : ''}</span>
+        </p>
         <span className="interest-actions">
           {safeUrl(competition.externalLink) && (
             <a href={safeUrl(competition.externalLink)} target="_blank" rel="noopener noreferrer" className="btn btn-secondary stack-only">
@@ -477,8 +505,8 @@ export default function CompetitionPage() {
             </a>
           )}
           {viewMember ? (
-            <button className={`btn ${myInterest ? 'btn-secondary on' : 'btn-primary'} interest-toggle`} aria-pressed={myInterest} onClick={() => toggleInterestFor(viewMember)}>
-              <Star size={16} className={myInterest ? 'filled' : ''} /> {myInterest ? 'You’re interested' : 'I’m interested'}
+            <button data-tour="interest" className={`btn interest-toggle ${myInterest ? 'on' : 'btn-primary'}`} aria-pressed={myInterest} onClick={() => toggleInterestFor(viewMember)}>
+              {myInterest ? <Check size={18} /> : <Star size={18} />} {myInterest ? 'You’re interested' : 'I’m interested'}
             </button>
           ) : (
             <button className="btn btn-primary" onClick={openClaim}><UserSearch size={16} /> Find my name first</button>
@@ -496,14 +524,14 @@ export default function CompetitionPage() {
           {competition.description && <p className="detail-desc">{competition.description}</p>}
           {competition.problemStatement && (
             <div className="callout">
-              <span className="callout-label">Problem statement</span>
+              <h2 className="callout-label">Problem statement</h2>
               <p>{competition.problemStatement}</p>
             </div>
           )}
 
           {(competition.timeline?.length > 0) && (
             <section className="timeline-section">
-              <h2 className="section-title sm">Timeline</h2>
+              <div className="section-head"><h2 className="section-title sm">Timeline</h2></div>
               <Timeline comp={competition} />
             </section>
           )}
@@ -511,7 +539,8 @@ export default function CompetitionPage() {
           {upgraded && <Suspense fallback={null}><PastSeasons competition={competition} /></Suspense>}
 
           {/* ── Team builder ── */}
-          <div className="builder-head" id="teams">
+          <section className="teams-section" data-tour="teams">
+          <div className="builder-head section-head" id="teams">
             <h2 className="section-title sm">Teams <span className="count-badge big">{teams.length}</span></h2>
             <div className="builder-actions">
               {isAdmin && (
@@ -619,6 +648,7 @@ export default function CompetitionPage() {
               )}
             </DragOverlay>
           </DndContext>
+          </section>
         </div>
 
         {/* ── Sidebar ── */}
@@ -666,7 +696,10 @@ export default function CompetitionPage() {
       )}
       {noteFor && <Suspense fallback={null}><FinishedNote comp={competition} stage={noteFor.stage} onClose={() => setNoteFor(null)} /></Suspense>}
       {askTeam && (
-        <AskModal team={askTeam} myTeam={myTeam} onClose={() => setAskTeam(null)} send={(message) => ask(askTeam, message)} />
+        <AskModal
+          team={askTeam} myTeam={myTeam} onClose={() => setAskTeam(null)} send={(message) => ask(askTeam, message)}
+          crew={(askTeam.memberIds || []).map(getMember).filter(Boolean)} size={maxSize} min={competition.teamSizeMin || 0}
+        />
       )}
       {showAddTeam && (
         <NewTeamModal
@@ -680,7 +713,7 @@ export default function CompetitionPage() {
 }
 
 // ── Ask to join ──────────────────────────────────────
-function AskModal({ team, myTeam, onClose, send }) {
+function AskModal({ team, myTeam, onClose, send, crew = [], size = 0, min = 0 }) {
   const [message, setMessage] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -693,6 +726,10 @@ function AskModal({ team, myTeam, onClose, send }) {
   return (
     <Modal onClose={onClose} title={`Ask to join ${team.name}`}>
       <div className="form-grid">
+        <div className="modal-berth">
+          <Seats members={crew} size={size} min={min} />
+          <span>{crew.length}{size > 0 ? ` of ${size} seats taken` : ' in the team'}</span>
+        </div>
         <p className="muted sm">
           The team sees your name and this note, and says yes or no.
           {myTeam && <> If they say yes, you leave <strong>{myTeam.name}</strong>.</>}
@@ -860,7 +897,7 @@ function DraggableMember({ member, canDrag, isLead, onRemove, locked, interested
         <span className="chip-tags">
           <span className={`dot ${member.gender}`} title={member.gender} />
           {[sectionLabel(member.section), member.background === 'engineering' ? 'Eng' : 'Non-eng'].filter(Boolean).join(' · ')}
-          <span style={{ color: domainColor(member.domain) }} title={member.domain || 'General'}>{domainAbbr(member.domain)}</span>
+          <span className="chip-domain" title={member.domain || 'General'}>{domainAbbr(member.domain)}</span>
         </span>
       </span>
       {onToggleInterest && (
@@ -870,7 +907,7 @@ function DraggableMember({ member, canDrag, isLead, onRemove, locked, interested
           onClick={(e) => { e.stopPropagation(); onToggleInterest(member); }}
         ><Star size={13} /></button>
       )}
-      {onInvite && <button className="chip-invite" title={`Invite ${member.name}`} aria-label={`Invite ${member.name}`} onClick={onInvite}><Mail size={13} /> Invite</button>}
+      {onInvite && <button className="chip-invite" title={`Invite ${member.name}`} aria-label={`Invite ${member.name}`} onClick={onInvite}><Mail size={13} /> <span>Invite</span></button>}
       {onAdd && <button className="chip-star-btn chip-add" title={`Add to ${addTo}`} aria-label={`Add ${member.name} to ${addTo}`} onClick={onAdd}><UserPlus size={14} /></button>}
       {isLead && <Crown size={13} className="lead-icon" title="Team lead" />}
       {onRemove && !locked && <button className="chip-remove" onClick={onRemove} title="Remove" aria-label={`Take ${member.name} out`}><Trash2 size={13} /></button>}
@@ -933,7 +970,7 @@ function TeamCard({
 
   return (
     <div ref={setNodeRef} data-drop={`team:${team.id}`} className={`team-card${mine ? ' mine' : ''}${team.locked ? ' locked' : ''}${isOver ? ' over' : ''}`}>
-      {mine && <span className="mine-tag"><Check size={12} /> Your team</span>}
+      {mine && <span className="mine-tag">Your team</span>}
       <div className="team-card-head">
         {editName ? (
           <input className="form-input inline" value={name} autoFocus aria-label="Team name" onChange={(e) => setName(e.target.value)}
@@ -944,9 +981,6 @@ function TeamCard({
           <h3 className="team-name fixed">{team.name}</h3>
         )}
         <div className="team-head-actions">
-          <span className={`size-badge${full ? ' full' : ''}${under ? ' under' : ''}`}>
-            {count}{max > 0 ? `/${max}` : ''}
-          </span>
           {canEdit && (
             <button className="icon-btn" title={team.locked ? 'Unlock' : 'Lock team'} aria-label={team.locked ? 'Unlock' : 'Lock team'} onClick={() => patch({ locked: !team.locked })}>
               {team.locked ? <Lock size={15} /> : <Unlock size={15} />}
@@ -955,6 +989,14 @@ function TeamCard({
           <button className="icon-btn" title="Copy the names" aria-label="Copy the names" onClick={onCopy}><Copy size={15} /></button>
           {canEdit && <button className="icon-btn danger" title="Delete team" aria-label="Delete team" onClick={remove}><Trash2 size={15} /></button>}
         </div>
+      </div>
+
+      <div className="team-berth">
+        <Seats members={teamMembers} size={max} min={comp.teamSizeMin || 0} stampKey={mine ? team.id : undefined} />
+        <span className={`size-badge${full ? ' full' : ''}${under ? ' under' : ''}`} aria-hidden="true">
+          {count}{max > 0 ? `/${max}` : ''}
+        </span>
+        {team.locked && <span className="locked-plate"><Lock size={12} /> Locked</span>}
       </div>
 
       {requests.length > 0 && (
@@ -1019,7 +1061,7 @@ function TeamCard({
       {teamMembers.length > 0 && (
         <div className="team-domains">
           {Object.entries(domainCounts(teamMembers)).map(([d, n]) => (
-            <span key={d} className="domain-chip" style={{ color: domainColor(d), background: domainColor(d) + '1f' }}>{domainAbbr(d)} {n}</span>
+            <span key={d} className="domain-chip" title={d}>{domainAbbr(d)} <b>{n}</b></span>
           ))}
         </div>
       )}

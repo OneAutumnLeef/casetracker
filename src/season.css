@@ -1,118 +1,346 @@
-/* Season features: playbook, season map, announcements, calendar link, weekly
-   message. Only adds layout on top of index.css; colours and controls are the
-   app's own. Phone first: everything works at 360 px, nothing needs hover. */
+/* Season pages in the Departures language: My season, Playbook, Season map,
+   notes, the platform notice, the calendar subscription strip and the admin
+   panels for messages. Ruled timetables, display type for times and counts,
+   taxi for "now", signal for "late". Tokens only; base.css owns the parts.
+   This file can land before base.css in the bundle (App imports MySeason
+   before main.jsx imports index.css), so every override of a base part
+   carries one more class than the base rule. */
 
-/* ── Shared ─────────────────────────────────────────── */
-.ss-stack { display: flex; flex-direction: column; gap: 12px; }
-.ss-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.ss-company { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
-.ss-line { font-size: 0.86rem; color: var(--text-2); line-height: 1.5; }
-.ss-section { margin-bottom: 36px; }
-.ss-section-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
-.ss-tap { min-height: 44px; }
-.back-link.ss-back { min-height: 44px; margin: -10px 0 12px; }
-.ss-error { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 14px 16px; border: 1px solid rgba(248,113,113,0.22); background: rgba(248,113,113,0.06); border-radius: var(--r-md); }
-.ss-error .form-error { flex: 1 1 200px; }
+/* ══ Shared bits ═══════════════════════════════════════ */
+.ss-stack { display: flex; flex-direction: column; gap: 14px; }
+.ss-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ss-company { font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); line-height: 1.3; }
+.ss-line { font-size: 0.875rem; color: var(--ink-2); line-height: 1.4; }
+.ss-section { margin-top: 36px; }
+.ss-section-head {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 14px;
+  padding-top: 10px; margin-bottom: 14px; border-top: 3px solid var(--ink);
+}
+.btn.ss-tap { min-height: 44px; }
+.ss-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ss-error {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 14px;
+  background: var(--sheet); border: 2px dashed var(--signal); border-radius: var(--r);
+}
+.ss-skel { height: 64px; margin: 8px 0; }
+.ss-skel.short { height: 40px; }
+/* An underlined text link with a taxi rule, sized for a thumb. */
+.ss-note-link, .ss-seasons a, .ss-announce-text a, .season-foot a, .season-link {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 700; color: var(--ink);
+  text-decoration: underline; text-decoration-color: var(--taxi); text-decoration-thickness: 3px; text-underline-offset: 5px;
+}
+.ss-note-link:hover, .ss-seasons a:hover, .ss-announce-text a:hover, .season-foot a:hover, .season-link:hover { text-decoration-color: var(--ink); }
 
-/* ── Past seasons facts ─────────────────────────────── */
-.ss-facts { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--r-md); padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
-.ss-usual { color: var(--white); font-weight: 600; font-size: 0.95rem; }
-.ss-seasons { list-style: none; display: flex; flex-direction: column; }
-.ss-seasons li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 9px 0; border-top: 1px solid var(--border); font-size: 0.86rem; color: var(--text-2); }
-.ss-seasons li:first-child { border-top: none; padding-top: 2px; }
-.ss-seasons strong { color: var(--white); font-weight: 600; min-width: 3.2em; }
-.ss-seasons span { flex: 1 1 200px; }
-.ss-seasons a { color: var(--accent-ink); text-underline-offset: 3px; }
+/* ══ Platform notice (announcement) ════════════════════ */
+/* [NOTICE] message ............................ [x] */
+.ss-announce {
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: stretch;
+  margin: 0 0 24px; background: var(--sheet); border: 2px solid var(--ink); border-radius: var(--r);
+}
+.ss-announce-label {
+  display: inline-flex; align-items: center; gap: 8px; padding: 0 14px; background: var(--taxi); color: var(--ink);
+  border-right: 2px solid var(--ink); font-family: var(--display); font-weight: 900; font-size: 1.125rem;
+  letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap;
+}
+.ss-announce-text { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; min-width: 0; padding: 8px 14px; }
+.ss-announce-text p { margin: 0; padding: 4px 0; color: var(--ink); font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
+.ss-announce-text a { white-space: nowrap; font-size: 0.9375rem; }
+.btn-icon.ss-announce-x { align-self: center; margin: 0 4px; color: var(--ink); }
+.btn-icon.ss-announce-x:hover { background: var(--paper-2); }
+@media (max-width: 720px) {
+  /* The word gives way to its icon (screen readers still get it). */
+  .ss-announce { grid-template-columns: 40px minmax(0, 1fr) auto; }
+  .ss-announce-label { justify-content: center; gap: 0; padding: 0; font-size: 0; }
+  .btn-icon.ss-announce-x { align-self: start; margin: 0; }
+  .ss-announce-text { padding: 6px 0 2px 12px; }
+}
 
-/* ── Notes ──────────────────────────────────────────── */
-.ss-notes { display: flex; flex-direction: column; gap: 10px; }
-.ss-note { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--r-md); padding: 14px 16px; display: flex; flex-direction: column; gap: 9px; }
-.ss-note-body { color: var(--text); font-size: 0.93rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
-.ss-note-link { display: inline-flex; align-items: center; gap: 6px; color: var(--accent-ink); font-size: 0.86rem; overflow-wrap: anywhere; word-break: break-word; text-underline-offset: 3px; }
-.ss-note-link svg { flex-shrink: 0; }
-.ss-note-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 10px; font-size: 0.8rem; color: var(--muted); }
-.ss-note-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
-.ss-kind { font-size: 0.75rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: rgba(255,255,255,0.07); color: var(--text-2); }
-.ss-kind.tip { background: rgba(52,211,153,0.14); color: var(--green); }
-.ss-kind.format { background: rgba(96,165,250,0.16); color: var(--blue); }
-.ss-kind.experience { background: rgba(139,124,255,0.18); color: var(--accent-ink); }
-.ss-kind.resource { background: rgba(251,191,36,0.14); color: var(--amber); }
-.ss-confirm { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 0.84rem; color: var(--text); }
-.ss-more { align-self: flex-start; }
-.ss-empty-inline { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 16px 18px; border: 1px dashed var(--border); border-radius: var(--r-md); color: var(--muted); font-size: 0.88rem; }
-
-/* ── Playbook list ──────────────────────────────────── */
-.ss-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
-.ss-card { display: flex; flex-direction: column; gap: 6px; padding: 16px 18px; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--r-md); color: var(--text); text-decoration: none; transition: var(--t); min-height: 44px; }
-.ss-card:hover, .ss-card:focus-visible { border-color: var(--border-hover); background: var(--bg-card-hover); }
-.ss-card-name { color: var(--white); font-weight: 600; font-size: 1rem; line-height: 1.3; }
-.ss-card-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
-.ss-skel { height: 104px; border-radius: var(--r-md); }
-.ss-skel.short { height: 64px; }
-
-/* ── Note form ──────────────────────────────────────── */
-.ss-kinds { display: flex; flex-wrap: wrap; gap: 8px; }
-.ss-kinds .filter-chip { min-height: 40px; }
-.ss-hint { font-size: 0.8rem; color: var(--muted); margin-top: 6px; }
-.ss-count { font-size: 0.78rem; color: var(--muted); text-align: right; margin-top: 5px; }
-.ss-count.over { color: var(--red); }
-textarea.form-input { resize: vertical; min-height: 120px; line-height: 1.5; }
-
-/* ── Season map ─────────────────────────────────────── */
-.ss-month-nav { display: none; }
-.ss-year { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
-.ss-month { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 16px; display: flex; flex-direction: column; gap: 10px; min-height: 120px; }
-.ss-month.now { border-color: rgba(139,124,255,0.45); }
-.ss-month-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.ss-month-head h2 { font-size: 1.05rem; }
-.ss-month-empty { font-size: 0.84rem; color: var(--muted); }
-.ss-entry { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: var(--r-sm); background: rgba(255,255,255,0.03); border: 1px solid transparent; }
-.ss-entry-name { color: var(--white); font-weight: 600; font-size: 0.92rem; text-decoration: none; line-height: 1.3; }
-.ss-entry-name:hover, .ss-entry-name:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
-.ss-entry .ss-line { font-size: 0.8rem; }
-.ss-open-link { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; margin-top: 2px; }
-.ss-foot { margin-top: 22px; font-size: 0.82rem; color: var(--muted); }
-
-/* ── Announcement ───────────────────────────────────── */
-.ss-announce { display: flex; align-items: flex-start; gap: 12px; padding: 12px 8px 12px 16px; margin-bottom: 20px; background: linear-gradient(90deg, rgba(139,124,255,0.16), rgba(139,124,255,0.06)); border: 1px solid rgba(139,124,255,0.35); border-radius: var(--r-lg); }
-.ss-announce > svg { color: var(--accent-ink); flex-shrink: 0; margin-top: 2px; }
-.ss-announce-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.ss-announce-text p { color: var(--white); font-size: 0.92rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
-.ss-announce-text a { align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; margin: -6px 0 -8px; padding: 0; color: var(--accent-ink); font-size: 0.86rem; font-weight: 600; text-underline-offset: 3px; overflow-wrap: anywhere; }
-.ss-announce .icon-btn { flex-shrink: 0; width: 44px; height: 44px; margin: -8px 0 -8px 0; }
-
-/* ── Admin panels ───────────────────────────────────── */
-.ss-ann-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 10px; border-radius: var(--r-sm); background: rgba(255,255,255,0.03); }
-.ss-ann-row p { color: var(--text); font-size: 0.88rem; white-space: pre-wrap; overflow-wrap: anywhere; }
-.ss-ann-row em { display: block; font-style: normal; font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
-.form-input.ss-message { width: 100%; min-height: 220px; max-height: 360px; font-family: var(--font); font-size: 0.84rem; line-height: 1.55; white-space: pre-wrap; }
-.ss-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-
-/* ── Calendar link ──────────────────────────────────── */
-.ss-subscribe { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 16px; padding: 14px 18px; margin-bottom: 22px; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--r-md); }
-.ss-subscribe-text { flex: 1 1 260px; display: flex; flex-direction: column; gap: 3px; }
-.ss-subscribe-text strong { color: var(--white); font-size: 0.92rem; display: inline-flex; align-items: center; gap: 7px; }
-.ss-subscribe-text span { font-size: 0.8rem; color: var(--muted); }
-.ss-subscribe .ss-actions { margin-top: 0; }
-
+/* ══ Calendar subscription strip ═══════════════════════ */
+.ss-subscribe {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px 16px;
+  margin: 0 0 20px; padding: 14px 16px; background: var(--sheet); border: 2px solid var(--ink); border-radius: var(--r);
+}
+.ss-subscribe-mark { display: grid; place-items: center; width: 48px; height: 48px; border-radius: var(--r); background: var(--board); color: var(--taxi); }
+.ss-subscribe-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ss-subscribe-text strong {
+  font-family: var(--display); font-weight: 800; font-size: 1.375rem; letter-spacing: 0.01em; text-transform: uppercase; line-height: 1; color: var(--ink);
+}
+.ss-subscribe-text span { font-size: 0.875rem; color: var(--ink-2); line-height: 1.45; max-width: 70ch; overflow-wrap: anywhere; }
+.ss-subscribe .ss-actions { justify-content: flex-end; }
 @media (max-width: 1080px) {
-  .ss-year { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ss-subscribe { grid-template-columns: auto minmax(0, 1fr); }
+  .ss-subscribe .ss-actions { grid-column: 1 / -1; justify-content: flex-start; }
 }
 @media (max-width: 720px) {
-  /* A month at a time on a phone */
-  .ss-month-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; position: sticky; top: var(--top); z-index: 5; background: var(--bg); padding: 6px 0; }
-  .ss-month-nav .btn { min-width: 44px; min-height: 44px; padding: 0 12px; }
-  .ss-month-nav strong { color: var(--white); font-size: 1.05rem; text-align: center; flex: 1; }
-  .ss-year { grid-template-columns: 1fr; }
-  .ss-month { display: none; border-radius: var(--r-md); padding: 14px; }
-  .ss-month.shown { display: flex; }
-  .ss-month-head { display: none; }
-  .ss-entry { padding: 12px; }
-  .ss-entry-name { font-size: 0.98rem; padding: 10px 0; margin: -8px 0 -6px; }
-  .ss-open-link { min-height: 38px; }
-  .ss-list { grid-template-columns: 1fr; }
-  .ss-subscribe .ss-actions, .ss-subscribe .ss-actions .btn { width: 100%; }
-  .ss-subscribe .ss-actions .btn { min-height: 44px; }
-  .ss-note-actions .btn { min-height: 38px; }
-  .ss-section-head .btn, .ss-more, .ss-error .btn, .ss-confirm .btn { min-height: 44px; }
+  .ss-subscribe { padding: 12px; align-items: start; }
+  .ss-subscribe-mark { width: 40px; height: 40px; }
+  .ss-subscribe .ss-actions .btn { flex: 1 1 auto; }
 }
+
+/* ══ My season ═════════════════════════════════════════ */
+.my-season .page-header { margin-bottom: 20px; }
+.season-grid { display: grid; gap: 40px; }
+.season-col { display: flex; flex-direction: column; gap: 40px; min-width: 0; }
+@media (min-width: 1081px) {
+  .season-grid { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 48px; align-items: start; }
+}
+.season-block { min-width: 0; }
+.season-title {
+  display: flex; align-items: center; gap: 10px; padding-top: 10px; border-top: 3px solid var(--ink);
+  font-family: var(--display); font-weight: 800; font-size: 2rem; letter-spacing: 0.01em; text-transform: uppercase; line-height: 1; color: var(--ink);
+}
+.season-note { margin: 8px 0 2px; font-size: 0.875rem; color: var(--ink-3); }
+
+/* Get started: a numbered checklist, one ruled line each. */
+.steps { list-style: none; margin: 10px 0 0; padding: 0; border-top: 2px solid var(--ink); }
+.steps li {
+  display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 12px;
+  min-height: 56px; padding: 6px 0; border-bottom: 1px solid var(--hair);
+}
+.step-no {
+  display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--r); background: var(--board); color: var(--board-text);
+  font-family: var(--display); font-weight: 800; font-size: 1.125rem; line-height: 1;
+}
+.steps li.done .step-no { background: var(--go); color: #fff; }
+.status-chip.ended { background: var(--paper-2); color: var(--ink-2); }
+.step-label { font-weight: 700; color: var(--ink); }
+.steps li.done .step-label { font-weight: 400; color: var(--ink-3); text-decoration: line-through; text-decoration-thickness: 1px; }
+
+/* Next up: a timetable. [DAY / time] [what, which competition] [action] */
+.next-group-title {
+  display: flex; align-items: center; gap: 8px; margin-top: 12px; padding: 10px 0 6px; border-bottom: 2px solid var(--ink);
+  font-family: var(--display); font-weight: 800; font-size: 1.125rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-2);
+}
+.next-group.today .next-group-title { color: var(--ink); }
+.next-group.today .next-group-title::before { content: ""; width: 12px; height: 12px; background: var(--taxi); border: 2px solid var(--ink); }
+.next-row {
+  display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; align-items: center; gap: 4px 16px;
+  min-height: 64px; padding: 12px 0; border-bottom: 1px solid var(--hair);
+}
+.next-when-col { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.next-day {
+  display: inline-block; max-width: 100%; padding: 2px 0 1px; border-radius: var(--r);
+  font-family: var(--display); font-weight: 800; font-size: 1.5rem; letter-spacing: 0.02em; text-transform: uppercase; line-height: 1; color: var(--ink);
+}
+.next-time {
+  font-family: var(--display); font-weight: 700; font-size: 1rem; letter-spacing: 0.04em; text-transform: uppercase; line-height: 1.1; color: var(--ink-2);
+}
+.next-when-col.today .next-day, .next-when-col.late .next-day, .next-when-col.ask .next-day { padding-inline: 5px; }
+.next-when-col.today .next-day { background: var(--taxi); }
+.next-when-col.late .next-day { background: var(--signal); color: #fff; }
+.next-when-col.late .next-time { color: var(--signal); }
+.next-when-col.ask .next-day { background: var(--ink); color: var(--taxi); }
+.next-when-col.none .next-day { font-size: 1.125rem; color: var(--ink-3); }
+.next-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.next-title { font-size: 1.0625rem; font-weight: 700; line-height: 1.3; color: var(--ink); overflow-wrap: anywhere; }
+.next-sub { font-size: 0.875rem; color: var(--ink-3); }
+/* The competition link keeps its line height but gets a thumb-sized hit area. */
+.next-sub a {
+  display: inline-block; padding: 12px 0; margin: -12px 0; color: var(--ink-2);
+  text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px;
+}
+.next-sub a:hover { color: var(--ink); text-decoration-color: var(--ink); }
+.next-row .btn { justify-self: end; }
+.link-btn.next-more { min-height: 44px; margin-top: 12px; }
+.season-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 18px 0 20px; border-bottom: 1px solid var(--hair); }
+.season-empty-head { font-family: var(--display); font-weight: 900; font-size: 2.25rem; text-transform: uppercase; line-height: 0.95; color: var(--ink); }
+@media (max-width: 720px) {
+  .next-row { grid-template-columns: 80px minmax(0, 1fr); gap: 4px 12px; align-items: start; }
+  .next-row .btn { grid-column: 2; justify-self: start; margin-top: 8px; }
+  .next-day { font-size: 1.1875rem; }
+  .next-time { font-size: 0.875rem; }
+}
+
+/* Your teams: berth tickets. Main part, a perforation, and a stub with the seats. */
+.my-teams { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
+.my-team {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 84px; color: inherit; text-decoration: none;
+  background: var(--sheet); border: 2px solid var(--ink); border-radius: var(--r); transition: background-color var(--t);
+}
+.my-team:hover { background: var(--paper-2); }
+/* Notches where the ticket tears. */
+.my-team::before, .my-team::after {
+  content: ""; position: absolute; right: 77px; width: 14px; height: 8px; background: var(--paper); border: 2px solid var(--ink); pointer-events: none;
+}
+.my-team::before { top: -2px; border-top: none; border-radius: 0 0 8px 8px; }
+.my-team::after { bottom: -2px; border-bottom: none; border-radius: 8px 8px 0 0; }
+.my-team-main { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; padding: 12px 14px 14px; }
+.my-team-comp { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); }
+.my-team-name { font-family: var(--display); font-weight: 800; font-size: 1.875rem; text-transform: uppercase; line-height: 0.95; color: var(--ink); overflow-wrap: anywhere; }
+.my-team .seats { margin: 6px 0 4px; }
+.my-team-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.my-team-next { font-size: 0.875rem; color: var(--ink-2); }
+.my-team-stub {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 12px 6px; border-left: 2px dashed var(--line);
+}
+.my-team-count { font-family: var(--display); font-weight: 900; font-size: 2.5rem; line-height: 0.9; color: var(--ink); }
+.my-team-count small { font-size: 1.375rem; font-weight: 800; color: var(--ink-3); }
+.my-team-unit { font-family: var(--display); font-weight: 800; font-size: 0.875rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-2); }
+.my-team-go { margin-top: 4px; color: var(--ink-2); }
+.my-team:hover .my-team-go { color: var(--ink); transform: translateX(2px); transition: transform var(--t); }
+@media (max-width: 380px) {
+  .my-team { grid-template-columns: minmax(0, 1fr) 70px; }
+  .my-team::before, .my-team::after { right: 63px; }
+  .my-team-count { font-size: 2rem; }
+}
+
+/* Still need a team, Opening soon: ruled lists. */
+.need-list { margin-top: 10px; border-top: 2px solid var(--ink); }
+.need-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name go" "meta go"; align-items: center; gap: 2px 12px;
+  min-height: 60px; padding: 10px 4px 10px 0; border-bottom: 1px solid var(--hair); color: inherit; text-decoration: none; transition: background-color var(--t);
+}
+.need-row:hover { background: var(--sheet); }
+.need-name { grid-area: name; min-width: 0; font-weight: 700; color: var(--ink); line-height: 1.3; overflow-wrap: anywhere; }
+.need-meta { grid-area: meta; font-size: 0.875rem; color: var(--ink-3); }
+.need-meta.open-now { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--go); }
+.need-meta.open-now::before { content: ""; width: 8px; height: 8px; background: var(--go); }
+.need-go { grid-area: go; color: var(--ink-2); }
+.need-row:hover .need-go { color: var(--ink); }
+.link-btn.season-link { margin-top: 6px; text-decoration-thickness: 3px; text-underline-offset: 5px; }
+
+.season-foot {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; margin-top: 44px; padding-top: 8px;
+  border-top: 1px solid var(--hair); font-size: 0.875rem; color: var(--ink-3);
+}
+
+/* ══ Playbook: a ruled index ═══════════════════════════ */
+.ss-list { border-top: 3px solid var(--ink); }
+.ss-list-head { display: none; }
+.ss-card {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "main notes" "line notes"; align-items: center; gap: 4px 16px;
+  min-height: 68px; padding: 12px 4px 12px 0; border-bottom: 1px solid var(--hair); color: inherit; text-decoration: none; transition: background-color var(--t);
+}
+.ss-card:hover { background: var(--sheet); }
+.ss-card:active { background: var(--paper-2); }
+.ss-card-main { grid-area: main; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ss-card-name { font-size: 1.0625rem; font-weight: 700; line-height: 1.25; color: var(--ink); overflow-wrap: anywhere; }
+.ss-card .ss-line { grid-area: line; }
+.ss-card-foot {
+  grid-area: notes; justify-self: end; text-align: right; white-space: nowrap;
+  font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2);
+}
+.ss-card-foot b { display: block; font-family: var(--display); font-weight: 900; font-size: 2.25rem; line-height: 0.9; letter-spacing: 0; color: var(--ink); }
+.ss-card-foot.none { font-size: 0.875rem; letter-spacing: 0; text-transform: none; color: var(--ink-3); }
+@media (min-width: 900px) {
+  .ss-list-head, .ss-card { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) 120px; grid-template-areas: "main line notes"; }
+  .ss-list-head {
+    display: grid; gap: 0 16px; padding: 8px 4px 8px 0; border-bottom: 2px solid var(--ink);
+    font-family: var(--display); font-weight: 800; font-size: 0.9375rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2);
+  }
+  .ss-list-head span:last-child { text-align: right; }
+  .ss-card { min-height: 72px; }
+}
+
+/* One competition's page */
+.back-link.ss-back { margin-top: -8px; }
+.ss-series-title { margin: 6px 0 0; font-size: clamp(2.5rem, 5.5vw, 3.75rem); overflow-wrap: anywhere; }
+.btn.ss-open-link { white-space: normal; text-align: left; }
+.ss-open-top { margin-top: 14px; }
+.ss-filter { margin-bottom: 14px; }
+
+/* Past seasons: year in display type, then the facts, then the source. */
+.ss-facts { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+.ss-usual { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; color: var(--ink); }
+.ss-usual::before { content: ""; width: 10px; height: 10px; flex-shrink: 0; background: var(--taxi); border: 2px solid var(--ink); }
+.ss-seasons { list-style: none; margin: 0; padding: 0; border-top: 2px solid var(--ink); }
+.ss-seasons li {
+  display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; align-items: center; gap: 2px 16px;
+  min-height: 56px; padding: 6px 0; border-bottom: 1px solid var(--hair);
+}
+.ss-seasons strong { font-family: var(--display); font-weight: 900; font-size: 1.75rem; line-height: 1; color: var(--ink); }
+.ss-seasons span { font-size: 0.9375rem; color: var(--ink-2); line-height: 1.4; }
+.ss-seasons a { font-size: 0.875rem; white-space: nowrap; }
+@media (max-width: 720px) {
+  .ss-seasons li { grid-template-columns: 60px minmax(0, 1fr); align-items: start; padding: 10px 0 4px; }
+  .ss-seasons strong { font-size: 1.5rem; }
+  .ss-seasons a { grid-column: 2; }
+}
+
+/* Notes */
+.ss-notes { display: flex; flex-direction: column; border-top: 2px solid var(--ink); }
+.ss-note { display: flex; flex-direction: column; gap: 8px; padding: 16px 0 10px; border-bottom: 1px solid var(--hair); }
+.ss-note-body { max-width: 72ch; color: var(--ink); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ss-note-link { align-self: flex-start; font-size: 0.875rem; overflow-wrap: anywhere; }
+.ss-note-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; font-size: 0.875rem; color: var(--ink-3); }
+.ss-note-actions { display: inline-flex; gap: 4px; }
+.ss-note-actions .icon-btn { color: var(--ink-2); }
+.ss-kind {
+  display: inline-flex; align-items: center; padding: 2px 7px; border-radius: var(--r); border: 1.5px solid var(--ink); color: var(--ink); background: transparent;
+  font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; line-height: 1.3; white-space: nowrap;
+}
+.ss-kind.tip { background: var(--taxi); border-color: var(--taxi); }
+.ss-kind.experience { background: var(--ink); color: var(--paper); }
+.ss-kind.resource { border-color: var(--go); color: var(--go); }
+.ss-confirm {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 8px 10px 8px 12px;
+  background: var(--sheet); border-left: 4px solid var(--signal);
+}
+.ss-confirm span { font-weight: 700; color: var(--ink); margin-right: auto; }
+.btn.ss-more { align-self: flex-start; min-height: 44px; }
+.ss-empty-inline { padding: 14px 0; border-top: 2px solid var(--ink); border-bottom: 1px solid var(--hair); color: var(--ink-2); }
+
+/* Note form */
+.ss-kinds { display: flex; flex-wrap: wrap; gap: 6px; }
+.ss-hint { margin-top: 6px; font-size: 0.875rem; color: var(--ink-3); }
+.ss-count { align-self: flex-end; margin-top: 4px; font-size: 0.8125rem; font-weight: 700; color: var(--ink-3); }
+.ss-count.over { color: var(--signal); }
+
+/* ══ Season map: months as timetable sections ══════════ */
+.ss-month-nav { display: none; }
+.ss-year { margin-top: -12px; }
+.ss-month { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 0 28px; padding: 18px 0; border-bottom: 1px solid var(--line); }
+.ss-month-head { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.ss-month-head h2 {
+  padding: 3px 6px 1px; margin-left: -6px; border-radius: var(--r);
+  font-family: var(--display); font-weight: 900; font-size: 2.5rem; letter-spacing: 0.01em; text-transform: uppercase; line-height: 0.9; color: var(--ink);
+}
+.ss-month.now .ss-month-head h2 { background: var(--taxi); }
+.mini-tag.ss-now { background: var(--ink); color: var(--taxi); letter-spacing: 0.08em; text-transform: uppercase; }
+.ss-month-count { font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); }
+.ss-month-body { min-width: 0; }
+.ss-month-empty { padding: 8px 0; color: var(--ink-3); }
+.ss-entry {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center; gap: 4px 20px;
+  min-height: 60px; padding: 10px 0; border-bottom: 1px solid var(--hair);
+}
+.ss-entry:last-child { border-bottom: none; }
+.ss-entry-main { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.ss-entry-name {
+  align-self: flex-start; padding: 12px 0; margin: -12px 0; color: var(--ink); font-size: 1.0625rem; font-weight: 700; line-height: 1.25;
+  text-decoration: none; overflow-wrap: anywhere;
+}
+.ss-entry-name:hover { text-decoration: underline; text-decoration-color: var(--taxi); text-decoration-thickness: 3px; text-underline-offset: 4px; }
+.ss-entry .ss-open-link { justify-self: end; }
+.ss-foot { max-width: 72ch; margin-top: 28px; font-size: 0.875rem; color: var(--ink-3); }
+@media (max-width: 1080px) {
+  .ss-month { grid-template-columns: 150px minmax(0, 1fr); gap: 0 20px; }
+  .ss-month-head h2 { font-size: 2rem; }
+  .ss-entry { grid-template-columns: minmax(0, 1fr) auto; }
+  .ss-entry .ss-line { grid-column: 1; }
+  .ss-entry .ss-open-link { grid-column: 2; grid-row: 1 / span 2; }
+}
+@media (max-width: 720px) {
+  .ss-month-nav {
+    position: sticky; top: var(--top); z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    margin-bottom: 4px; padding: 8px 0; background: var(--paper); border-bottom: 3px solid var(--ink);
+  }
+  .ss-month-nav .btn { width: 48px; padding: 0; }
+  .ss-month-nav strong { font-family: var(--display); font-weight: 900; font-size: 1.875rem; letter-spacing: 0.01em; text-transform: uppercase; line-height: 1; }
+  .ss-now-word { font-size: 1.125rem; color: var(--ink-2); }
+  .ss-year { margin-top: 0; }
+  .ss-month { display: none; grid-template-columns: minmax(0, 1fr); padding-top: 10px; border-bottom: none; }
+  .ss-month.shown { display: grid; }
+  .ss-month-head { flex-direction: row; align-items: center; margin-bottom: 6px; }
+  .ss-month-head h2 { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .ss-entry { grid-template-columns: minmax(0, 1fr); }
+  .ss-entry .ss-open-link { grid-column: 1; grid-row: auto; justify-self: start; margin-top: 4px; }
+}
+
+/* ══ Admin: this week's message and announcements ══════ */
+.form-input.ss-message { min-height: 220px; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 0.875rem; line-height: 1.55; }
+.panel .ss-actions { margin-top: 12px; }
+.ss-stack + .admin-list { margin-top: 18px; border-top: 2px solid var(--ink); }
+.ss-ann-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--hair); }
+.ss-ann-row p { color: var(--ink); font-weight: 700; overflow-wrap: anywhere; }
+.ss-ann-row em { display: block; margin-top: 4px; font-style: normal; font-size: 0.8125rem; color: var(--ink-3); }

@@ -5,8 +5,10 @@ import { Trophy, Calendar, Award, Users, Search, Layers, AlertCircle, Plus, Star
 import { queueUnstopRequest, queueLinkRequest, fetchArchivedCompetitions, teamsArray, errorText } from '../supabase/services';
 import Modal from '../components/Modal';
 import AnnouncementBanner from '../components/AnnouncementBanner';
-import { deadlineInfo, isOver, isFlagship, registrationClosed, byPriority, colorForName, initials } from '../utils';
-import Countdown, { urgency } from '../components/Countdown';
+import { deadlineInfo, isOver, isFlagship, registrationClosed, byPriority, colorForName, initials, formatDate } from '../utils';
+import { urgency } from '../components/Countdown';
+import Flap, { boardFor } from '../components/Flap';
+import Ticker from '../components/Ticker';
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -128,16 +130,27 @@ export default function Dashboard({ onAdd, landing = false }) {
       .filter(({ n }) => n > 0)
     : [];
 
+  // This week's departures, for the ticker.
+  const thisWeek = competitions
+    .filter((c) => !isDone(c) && !registrationClosed(c) && deadlineInfo(c.deadline).days !== null && deadlineInfo(c.deadline).days < 7)
+    .sort((a, b) => (a.deadline || '').localeCompare(b.deadline || ''))
+    .map((c) => {
+      const dl = deadlineInfo(c.deadline);
+      return { id: c.id, to: `/competition/${c.id}`, name: c.name, when: dl.label, tone: urgency(dl) };
+    });
+
   return (
     <div className="animate-fade-up">
       <AnnouncementBanner />
-      <div className="page-header">
-        <h1 className="hero-title">{landing ? 'Overview.' : 'Competitions.'}</h1>
+      <div className="page-header board-header">
+        <h1 className="hero-title">{landing ? 'Overview' : 'Competitions'}</h1>
         <p>
-          {!loading && closingThisWeek > 0 && <strong className="lede-hot">{plural(closingThisWeek, 'deadline')} this week. </strong>}
-          Pick a competition to build a team or join one.
+          {!loading && closingThisWeek > 0 && <strong className="lede-hot">{plural(closingThisWeek, 'deadline')} this week.</strong>}{' '}
+          <span className={!loading && closingThisWeek > 0 ? 'lede-more' : undefined}>Pick a competition to build a team or join one.</span>
         </p>
       </div>
+
+      {!loading && <Ticker label="This week" items={thisWeek} />}
 
       <div className="stat-strip compact overview-stats">
         {[
@@ -147,15 +160,15 @@ export default function Dashboard({ onAdd, landing = false }) {
           { v: stats.teams, l: 'Teams' },
         ].map((s, i) => (
           <div key={i} className="stat-cell">
-            <div className="stat-value">{loading ? '…' : s.v}</div>
+            <div className="stat-value">{loading ? '..' : s.v}</div>
             <div className="stat-label">{s.l}</div>
           </div>
         ))}
       </div>
 
       {attention.length + waiting.length > 0 && (
-        <div className="attention">
-          <div className="attention-head"><Zap size={16} /> Needs your attention</div>
+        <section className="attention" aria-labelledby="attention-head">
+          <h2 className="attention-head" id="attention-head"><Zap size={16} /> Needs you</h2>
           <div className="attention-list">
             {waiting.map(({ t, n }) => (
               <Link key={t.id} to={`/competition/${t.competitionId}`} className="attention-row">
@@ -172,11 +185,11 @@ export default function Dashboard({ onAdd, landing = false }) {
               </Link>
             ))}
           </div>
-        </div>
+        </section>
       )}
 
       <div className="toolbar">
-        <div className="search-bar">
+        <div className="search-bar" data-tour="search">
           <Search size={18} />
           <input className="form-input" type="search" aria-label="Search competitions" placeholder="Search competitions or organizers" value={search} onChange={(e) => setSearch(e.target.value)} />
           {search && <button className="search-clear" onClick={() => setSearch('')} aria-label="Clear the search"><X size={16} /></button>}
@@ -210,7 +223,7 @@ export default function Dashboard({ onAdd, landing = false }) {
         <div className="chip-rail themes" role="group" aria-label="Filter by theme">
           {allTags.map((t) => (
             <button key={t} className={`filter-chip subtle${tag === t ? ' active' : ''}`} aria-pressed={tag === t} onClick={() => setTag(t)}>
-              {t === 'Flagship' && <Star size={13} />}{t === 'all' ? 'All themes' : t}
+              {t === 'all' ? 'All themes' : t}
             </button>
           ))}
         </div>
@@ -235,8 +248,13 @@ export default function Dashboard({ onAdd, landing = false }) {
       )}
 
       {loading ? (
-        <div className="comp-grid">
-          {[1, 2, 3, 4, 5, 6].map((i) => <div key={i} className="comp-card skeleton" />)}
+        <div className="dep-board" aria-busy="true" aria-label="Loading competitions">
+          {[1, 2, 3, 4, 5, 6].map((i) => (
+            <div key={i} className="dep-row dep-skel" aria-hidden="true">
+              <span className="flap none"><span className="flap-tiles"><span className="flap-tile">.</span><span className="flap-tile">.</span></span></span>
+              <span className="dep-main"><span className="skeleton skel-line w60" /><span className="skeleton skel-line w40" /><span className="skeleton skel-line w80" /></span>
+            </div>
+          ))}
         </div>
       ) : filtered.length === 0 ? (
         <div className="empty-card">
@@ -249,60 +267,55 @@ export default function Dashboard({ onAdd, landing = false }) {
           </div>
         </div>
       ) : (
-        <div className="comp-grid">
-          {filtered.slice(0, shown).map((c) => {
+        <div className="dep-board" data-tour="comp-list">
+          <div className="dep-head" aria-hidden="true">
+            <span>Left</span><span /><span>Competition</span><span>Team</span><span>Prize</span><span>Closes</span><span>Batch</span>
+          </div>
+          {filtered.slice(0, shown).map((c, i) => {
             const teams = teamsFor(c);
             const dl = deadlineInfo(c.deadline);
             const tone = registrationClosed(c) ? 'past' : urgency(dl);
             const st = statusFor(c);
             const interestedCount = c.interestedIds?.length || 0;
             const mono = colorForName(c.organizer || c.name);
+            const b = boardFor(c);
             return (
-              <Link key={c.id} to={`/competition/${c.id}`} className={`comp-card ${tone}${st?.team ? ' mine' : ''}`}>
-                <div className="comp-img-wrapper" style={{ '--mono': mono }}>
+              <Link key={c.id} to={`/competition/${c.id}`} className={`dep-row ${tone}${st?.team ? ' mine' : ''}${isFlagship(c) && !c.unconfirmed ? ' flagship' : ''}`} data-tour={i === 0 ? 'comp-row' : undefined}>
+                <Flap value={b.value} unit={b.unit} tone={b.tone} label={b.label} id={c.id} board="list" index={i} data-tour={i === 0 ? 'deadline' : undefined} />
+                <span className="dep-logo" style={{ '--mono': mono }} aria-hidden="true">
                   {c.imageUrl
                     ? <img className="comp-img" src={c.imageUrl} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                     : null}
-                  <span className="monogram" aria-hidden="true">{initials(c.organizer || c.name)}</span>
-                </div>
-
-                <div className="comp-content">
-                  <div className="comp-topline">
+                  <span className="monogram">{initials(c.organizer || c.name)}</span>
+                </span>
+                <span className="dep-main">
+                  <span className="dep-kicker">
                     <span className={`status-pill ${c.status || 'upcoming'}`}>{c.status || 'upcoming'}</span>
-                    {isFlagship(c) && !c.unconfirmed && <span className="status-pill flagship"><Star size={12} /> Flagship</span>}
+                    {isFlagship(c) && !c.unconfirmed && <span className="status-pill flagship">Flagship</span>}
                     {c.unconfirmed && <span className="status-pill warn"><AlertCircle size={12} /> Unconfirmed</span>}
-                  </div>
-                  <h3 className="card-title comp-name">{c.name}</h3>
-                  {c.organizer && <p className="comp-org">{c.organizer}</p>}
-
+                  </span>
+                  <span className="dep-name">{c.name}</span>
+                  {c.organizer && <span className="dep-org">{c.organizer}</span>}
+                  <span className="dep-facts">
+                    <span className="badge"><Users size={14} /> <span className="sr-only">Team size </span>{c.isIndividual ? 'Individual' : (c.teamSizeLabel || c.teamSize || '?')}</span>
+                    {c.prize && c.prize !== 'TBA' && <span className="badge strong dep-prize-inline"><Award size={14} /> {c.prize}</span>}
+                    {c.rounds > 0 && <span className="badge rounds"><Layers size={14} /> {plural(c.rounds, 'round')}</span>}
+                  </span>
                   {st && (st.interested || st.team) && (
-                    <div className="you-row">
+                    <span className="you-row">
                       {st.registered ? <span className="status-chip registered"><Check size={13} /> Registered</span>
                         : st.team ? <span className="status-chip pending"><Users size={13} /> {st.team.name}</span>
                           : <span className="status-chip interested"><Star size={13} /> You’re interested</span>}
-                    </div>
-                  )}
-
-                  {(c.tags || []).some((t) => t !== 'Flagship') && (
-                    <div className="tag-row">
-                      {c.tags.filter((t) => t !== 'Flagship').map((t) => <span key={t} className="theme-tag">{t}</span>)}
-                    </div>
-                  )}
-
-                  <div className="comp-meta">
-                    <span className="badge"><Users size={13} /> {c.isIndividual ? 'Individual' : (c.teamSizeLabel || c.teamSize || '?')}</span>
-                    {c.rounds > 0 && <span className="badge rounds"><Layers size={13} /> {plural(c.rounds, 'round')}</span>}
-                    {c.prize && c.prize !== 'TBA' && <span className="badge strong"><Award size={13} /> {c.prize}</span>}
-                  </div>
-
-                  <div className="comp-footer">
-                    <Countdown comp={c} />
-                    <span className="teams-count">
-                      {interestedCount > 0 && <span className="interest-count" title={`${interestedCount} interested`}><Heart size={13} /> {interestedCount}</span>}
-                      {!c.isIndividual && <span>{plural(teams.length, 'team')}</span>}
                     </span>
-                  </div>
-                </div>
+                  )}
+                </span>
+                <span className="dep-col dep-size" aria-hidden="true">{c.isIndividual ? 'Solo' : (c.teamSizeLabel || c.teamSize || '?')}</span>
+                <span className="dep-col dep-prize" aria-hidden="true">{c.prize && c.prize !== 'TBA' ? c.prize : 'TBA'}</span>
+                <span className="dep-col dep-when">{c.deadline ? formatDate(c.deadline, { weekday: 'short', day: 'numeric', month: 'short' }) : 'No date'}</span>
+                <span className="dep-col dep-batch">
+                  {interestedCount > 0 && <span className="interest-count" title={`${interestedCount} interested`}><Heart size={13} /> {interestedCount}</span>}
+                  {!c.isIndividual && <span>{plural(teams.length, 'team')}</span>}
+                </span>
               </Link>
             );
           })}
@@ -376,7 +389,7 @@ function AddByLinkModal({ competitions, onClose, onDone }) {
             onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()}
           />
         </div>
-        {error && <p className="sm" style={{ color: 'var(--red)' }}>{error}</p>}
+        {error && <p className="sm" style={{ color: 'var(--signal)', fontWeight: 700 }}>{error}</p>}
       </div>
       <div className="modal-actions">
         <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
@@ -447,7 +460,7 @@ function AddAnyLinkModal({ competitions, onClose, onDone }) {
             onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()}
           />
         </div>
-        {error && <p className="sm" style={{ color: 'var(--red)' }}>{error}</p>}
+        {error && <p className="sm" style={{ color: 'var(--signal)', fontWeight: 700 }}>{error}</p>}
       </div>
       <div className="modal-actions">
         <button className="btn btn-ghost" onClick={onClose}>Cancel</button>

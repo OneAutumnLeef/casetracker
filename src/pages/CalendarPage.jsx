@@ -4,11 +4,11 @@ import { useAppData } from '../App';
 import CalendarSubscribe from '../components/CalendarSubscribe';
 import { urgency } from '../components/Countdown';
 import {
-  Calendar, Award, Users, Layers, ChevronLeft, ChevronRight, ChevronDown, List, LayoutGrid, Check, Clock, CalendarPlus, Star,
+  Calendar, Award, Users, Layers, ChevronLeft, ChevronRight, ChevronDown, Check, Clock, CalendarPlus, Star,
 } from 'lucide-react';
 import {
-  deadlineInfo, daysUntil, formatDate, parseDay, eventType, EVENT_TYPES, EVENT_TYPE_KEYS,
-  eventsByDate, monthGrid, isoDate, sameDay, colorForName, initials, buildICS, isFlagship,
+  deadlineInfo, daysUntil, formatDate, parseDay, eventType,
+  eventsByDate, monthGrid, isoDate, sameDay, initials, buildICS, isFlagship,
 } from '../utils';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -16,13 +16,23 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 const LIST_PAGE = 25; // rows of "Later" before "Show more"
 const DAY_PAGE = 8; // events of one day before "Show all"
 
+// Event types drawn in the board's own inks, not the old type colours.
+const TYPE_TONE = {
+  deadline: 'signal', submission: 'taxi', result: 'go',
+  registration: 'ink', finale: 'ink', round: 'ink2', workshop: 'ink2', event: 'ink2',
+};
+const toneOf = (type) => TYPE_TONE[type] || 'ink2';
+const LEGEND = [
+  ['signal', 'Deadline'], ['taxi', 'Submission'], ['ink', 'Registration, finale'], ['ink2', 'Round, workshop, other'], ['go', 'Result'],
+];
+
 function CompMark({ comp, size = 26 }) {
   const [broken, setBroken] = useState(false);
   if (comp.imageUrl && !broken) {
     return <img className="cal-mark-img" src={comp.imageUrl} alt="" loading="lazy" style={{ width: size, height: size }} onError={() => setBroken(true)} />;
   }
   return (
-    <span className="cal-mark-fallback" style={{ width: size, height: size, background: colorForName(comp.name), fontSize: size * 0.38 }}>
+    <span className="cal-mark-fallback" style={{ width: size, height: size, fontSize: size * 0.42 }}>
       {initials(comp.name)}
     </span>
   );
@@ -90,9 +100,9 @@ export default function CalendarPage() {
     <div className="cal-wrap">
       <div className="cal-toolbar">
         <div className="cal-month-nav">
-          <button className="icon-btn" onClick={() => step(-1)} title="Month before"><ChevronLeft size={18} /></button>
+          <button className="btn-icon cal-step" onClick={() => step(-1)} title="Month before" aria-label="Month before"><ChevronLeft size={20} /></button>
           <h2 className="cal-month-title">{MONTHS[cursor.m]} <span>{cursor.y}</span></h2>
-          <button className="icon-btn" onClick={() => step(1)} title="Month after"><ChevronRight size={18} /></button>
+          <button className="btn-icon cal-step" onClick={() => step(1)} title="Month after" aria-label="Month after"><ChevronRight size={20} /></button>
         </div>
         <div className="cal-month-meta">
           <span className="cal-total">{monthEventCount} date{monthEventCount !== 1 ? 's' : ''}</span>
@@ -101,10 +111,10 @@ export default function CalendarPage() {
       </div>
 
       <div className="cal-legend">
-        {EVENT_TYPE_KEYS.map((k) => (
-          <span key={k} className="cal-legend-item"><span className="dot" style={{ background: EVENT_TYPES[k].color }} /> {EVENT_TYPES[k].label}</span>
+        {LEGEND.map(([tone, label]) => (
+          <span key={tone} className="cal-legend-item"><span className={`cal-swatch t-${tone}`} aria-hidden="true" /> {label}</span>
         ))}
-        <span className="cal-legend-item flagship"><Star size={11} /> Flagship</span>
+        <span className="cal-legend-item flagship"><Star size={12} aria-hidden="true" /> Flagship</span>
       </div>
 
       <div className="cal-grid">
@@ -133,19 +143,18 @@ export default function CalendarPage() {
                   <Link
                     key={i}
                     to={`/competition/${e.compId}`}
-                    className={`cal-evt${isFlagship(e.comp) ? ' flagship' : ''}`}
-                    style={{ borderLeftColor: eventType(e.type).color }}
+                    className={`cal-evt t-${toneOf(e.type)}${isFlagship(e.comp) ? ' flagship' : ''}`}
                     onClick={(ev) => ev.stopPropagation()}
                     title={`${e.comp.name}: ${e.label}`}
                   >
-                    {isFlagship(e.comp) && <Star size={9} />}{e.comp.name}
+                    {isFlagship(e.comp) && <Star size={10} aria-hidden="true" />}{e.comp.name}
                   </Link>
                 ))}
                 {evs.length > 3 && <span className="cal-more">+{evs.length - 3} more</span>}
               </div>
               {/* Phones: names don't fit, so the day shows how many, and tapping it lists them. */}
               {evs.length > 0 && (
-                <span className={`cal-mini${flagships ? ' flagship' : ''}`}>{flagships > 0 && <Star size={9} />}{evs.length}</span>
+                <span className={`cal-mini${flagships ? ' flagship' : ''}`} aria-hidden="true">{evs.length}</span>
               )}
             </div>
           );
@@ -196,16 +205,16 @@ export default function CalendarPage() {
     <div className="animate-fade-up">
       <div className="page-header cal-header">
         <div>
-          <h1 className="hero-title">Calendar.</h1>
+          <h1 className="hero-title">Calendar</h1>
           <p>
-            {mineOn ? 'Only the competitions you joined or marked interested.' : 'Every deadline in one place. The big ones have a star.'}
+            {mineOn ? 'Only the competitions you joined or marked interested.' : 'Every deadline in one place. The big ones carry a flagship plate.'}
           </p>
         </div>
         <div className="cal-header-actions">
           <button className="btn btn-secondary" onClick={exportIcs} title="Download these dates for Google or Apple Calendar"><CalendarPlus size={15} /> Export</button>
-          <div className="view-toggle">
-            <button className={`vt-btn${view === 'month' ? ' active' : ''}`} onClick={() => setView('month')}><LayoutGrid size={15} /> Month</button>
-            <button className={`vt-btn${view === 'list' ? ' active' : ''}`} onClick={() => setView('list')}><List size={15} /> List</button>
+          <div className="view-toggle" role="group" aria-label="View">
+            <button className={`vt-btn${view === 'month' ? ' active' : ''}`} aria-pressed={view === 'month'} onClick={() => setView('month')}>Month</button>
+            <button className={`vt-btn${view === 'list' ? ' active' : ''}`} aria-pressed={view === 'list'} onClick={() => setView('list')}>List</button>
           </div>
         </div>
       </div>
@@ -213,11 +222,11 @@ export default function CalendarPage() {
       <CalendarSubscribe />
 
       <div className="cal-filters">
-        <div className="view-toggle">
-          <button className={`vt-btn${mineOn ? '' : ' active'}`} onClick={() => setMine(false)}>All deadlines</button>
-          <button className={`vt-btn${mineOn ? ' active' : ''}`} onClick={() => { setMine(true); if (!viewMember) openClaim(); }}>Mine</button>
+        <div className="view-toggle" role="group" aria-label="Whose deadlines">
+          <button className={`vt-btn${mineOn ? '' : ' active'}`} aria-pressed={!mineOn} onClick={() => setMine(false)}>All deadlines</button>
+          <button className={`vt-btn${mineOn ? ' active' : ''}`} aria-pressed={mineOn} onClick={() => { setMine(true); if (!viewMember) openClaim(); }}>Mine</button>
         </div>
-        <button className={`filter-chip${flagshipOnly ? ' active' : ''}`} onClick={() => setFlagshipOnly((v) => !v)}><Star size={13} /> Flagship only</button>
+        <button className={`filter-chip${flagshipOnly ? ' active' : ''}`} aria-pressed={flagshipOnly} onClick={() => setFlagshipOnly((v) => !v)}><Star size={14} aria-hidden="true" /> Flagship only</button>
         {mineOn && (
           <div className="board-summary">
             {counts.registered > 0 && <span className="board-pill registered"><Check size={13} /> {counts.registered} registered</span>}
@@ -228,7 +237,7 @@ export default function CalendarPage() {
       </div>
 
       {loading ? (
-        <div className="cal-list">{[1, 2, 3, 4, 5].map((i) => <div key={i} className="cal-row skeleton" style={{ height: 84 }} />)}</div>
+        <div className="cal-list">{[1, 2, 3, 4, 5].map((i) => <div key={i} className="cal-row cal-skel"><span className="skeleton cal-skel-tile" /><span className="skeleton cal-skel-line" /></div>)}</div>
       ) : viewComps.length > 0 ? (view === 'month' ? MonthView : ListView) : (
         <div className="empty-card">
           <Calendar size={44} />
@@ -257,11 +266,11 @@ function DayDetail({ iso, events, myStatus }) {
           <Link key={i} to={`/competition/${e.compId}`} className="cal-detail-row">
             <CompMark comp={e.comp} size={34} />
             <div className="cal-detail-body">
-              <div className="cal-detail-name">{isFlagship(e.comp) && <Star size={12} className="flag-star" />}{e.comp.name}</div>
+              <div className="cal-detail-name">{isFlagship(e.comp) && <span className="status-pill flagship">Flagship</span>}{e.comp.name}</div>
               <div className="cal-detail-label">{e.label}{e.time ? ` · ${e.time}` : ''}</div>
             </div>
             {myStatus[e.compId] && <StatusChip st={myStatus[e.compId]} />}
-            <span className="tl-type" style={{ color: t.color, borderColor: t.color + '55' }}>{t.label}</span>
+            <span className={`cal-type t-${toneOf(e.type)}`}>{t.label}</span>
           </Link>
         );
       })}
@@ -291,12 +300,13 @@ function CompRow({ comp: c, st, people }) {
   const flagship = isFlagship(c);
   return (
     <Link to={`/competition/${c.id}`} className={`cal-row${flagship ? ' flagship' : ''}`}>
-      <div className={`cal-date ${urgency(dl)}`}>
-        <span className="cal-day">{c.deadline ? parseDay(c.deadline).getDate() : '?'}</span>
-        <span className="cal-mon">{c.deadline ? parseDay(c.deadline).toLocaleDateString('en-IN', { month: 'short' }) : ''}</span>
+      <div className={`cal-date ${c.deadline ? urgency(dl) : 'none'}`}>
+        <span className="cal-day">{(c.deadline ? String(parseDay(c.deadline).getDate()).padStart(2, '0') : '--').split('').map((ch, i) => <span key={i}>{ch}</span>)}</span>
+        <span className="cal-mon">{c.deadline ? parseDay(c.deadline).toLocaleDateString('en-IN', { month: 'short' }) : 'TBA'}</span>
       </div>
       <div className="cal-body">
-        <div className="cal-name">{flagship && <Star size={13} className="flag-star" />}{c.name}</div>
+        {flagship && <span className="status-pill flagship cal-plate">Flagship</span>}
+        <div className="cal-name">{c.name}</div>
         <div className="cal-meta">{c.organizer}</div>
       </div>
       <div className="cal-side">

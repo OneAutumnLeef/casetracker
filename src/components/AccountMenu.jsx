@@ -38,7 +38,7 @@ export default function AccountMenu({ onClaim }) {
   return (
     <div className="account-menu" ref={ref}>
       <button className={`account-btn${viewingAsOther ? ' viewing' : ''}`} onClick={() => setOpen((o) => !o)} title={name} aria-label={`Account: ${name}`} aria-expanded={open}>
-        <Avatar member={{ name, color: bg }} size={32} />
+        <Avatar member={{ name, color: 'var(--taxi)' }} size={36} />
       </button>
 
       {open && (

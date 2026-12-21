@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAppData } from '../App';
 import { addMember, addMembers, updateMember, setMemberEmail, deleteMember, errorText } from '../supabase/services';
@@ -8,7 +8,7 @@ import Avatar from '../components/Avatar';
 import BatchPicker from '../components/BatchPicker';
 import {
   AVATAR_COLORS, colorForName, parseMemberLines, planImport, composition, inBatch,
-  DOMAINS, domainColor, domainAbbr, sectionsIn, sectionLabel,
+  DOMAINS, domainAbbr, sectionsIn, sectionLabel,
 } from '../utils';
 import { hasWord } from '../teammates';
 
@@ -72,15 +72,15 @@ export default function MembersPage() {
   return (
     <div className="animate-fade-up">
       <div className="page-header">
-        <h1 className="hero-title">Community.</h1>
+        <h1 className="hero-title">Community</h1>
         <p>Your batch, tagged by section, gender and background, so teams come out balanced.</p>
       </div>
 
       {members.length > 0 && (
         <div className="stat-strip compact">
           <div className="stat-cell"><div className="stat-value">{c.total}</div><div className="stat-label">People</div></div>
-          <div className="stat-cell"><div className="stat-value">{c.male}/{c.female}</div><div className="stat-label">M / F</div></div>
-          <div className="stat-cell"><div className="stat-value">{c.eng}/{c.nonEng}</div><div className="stat-label">Eng / Non-eng</div></div>
+          <div className="stat-cell"><div className="stat-value">{c.male}/{c.female}</div><Balance a={c.male} b={c.female} /><div className="stat-label">M / F</div></div>
+          <div className="stat-cell"><div className="stat-value">{c.eng}/{c.nonEng}</div><Balance a={c.eng} b={c.nonEng} /><div className="stat-label">Eng / Non-eng</div></div>
           <div className="stat-cell"><div className="stat-value">{claimedCount}</div><div className="stat-label">Signed in</div></div>
         </div>
       )}
@@ -130,7 +130,13 @@ export default function MembersPage() {
       )}
 
       {loading ? (
-        <div className="member-grid">{[...Array(8)].map((_, i) => <div key={i} className="member-card skeleton" />)}</div>
+        <div className="roll" aria-busy="true">
+          {[...Array(8)].map((_, i) => (
+            <div key={i} className="roll-row roll-skel">
+              <span className="skeleton sk-av" /><span className="skeleton sk-name" /><span className="skeleton sk-meta" />
+            </div>
+          ))}
+        </div>
       ) : members.length === 0 ? (
         <div className="empty-card">
           <Users size={44} />
@@ -149,36 +155,52 @@ export default function MembersPage() {
         </div>
       ) : (
         <>
-          <div className="member-grid">
-            {shown.map((m) => (
-              <div key={m.id} className="member-card" onClick={() => navigate(`/member/${m.id}`)}>
-                <Avatar member={m} size={52} />
-                <div className="member-info">
-                  <div className="member-name">
-                    <Link to={`/member/${m.id}`} className="member-card-link" onClick={(e) => e.stopPropagation()}>{m.name}</Link>
-                    {m.uid && <BadgeCheck size={14} className="claimed-badge" title="Account linked" />}
+          {filtered.length !== members.length && <p className="result-line roll-count">{filtered.length} of {members.length} shown</p>}
+          {/* The roll call: one ruled line per person, a letter at each new initial. */}
+          <div className="roll">
+            <div className="roll-head" aria-hidden="true">
+              <span /><span>Name</span><span>Section</span><span>M/F</span><span>Background</span><span>Track</span><span>Good at</span><span>Teams</span><span />
+            </div>
+            {shown.map((m, i) => {
+              const letter = (m.name || '?').trim().charAt(0).toUpperCase();
+              const prev = i > 0 ? (shown[i - 1].name || '?').trim().charAt(0).toUpperCase() : '';
+              const teams = teamCounts[m.id] || 0;
+              const canEdit = isAdmin || !m.uid || m.uid === user?.uid;
+              return (
+                <Fragment key={m.id}>
+                  {letter !== prev && <div className="roll-letter" aria-hidden="true"><span>{letter}</span></div>}
+                  <div className="roll-row member-card" onClick={() => navigate(`/member/${m.id}`)}>
+                    <Avatar member={m} size={40} />
+                    <div className="roll-name member-name">
+                      <Link to={`/member/${m.id}`} className="member-card-link" onClick={(e) => e.stopPropagation()}>{m.name}</Link>
+                      {m.uid && <><BadgeCheck size={15} className="claimed-badge" aria-hidden="true" /><span className="sr-only">, account linked</span></>}
+                      {batch && currentBatch && <span className="mini-tag">{m.batch || currentBatch}</span>}
+                    </div>
+                    <div className="roll-meta">
+                      {m.section ? <span className="rm-sec">{sectionLabel(m.section)}</span> : <span className="rm-sec rm-none" aria-hidden="true" />}
+                      <span className="rm-gender" title={m.gender === 'male' ? 'Male' : 'Female'}>{m.gender === 'male' ? 'M' : 'F'}</span>
+                      <span className="rm-bg">{m.background === 'engineering' ? 'Eng' : 'Non-eng'}</span>
+                      <span className="rm-track">{m.domain || 'General'}</span>
+                    </div>
+                    <div className="roll-skills">
+                      {(m.skills || []).slice(0, 3).map((w) => <span key={w} className={`mini-tag${skill && hasWord([skill], w) ? ' word-hit' : ''}`}>{w}</span>)}
+                    </div>
+                    <div className={`roll-teams${teams ? '' : ' none'}`}>
+                      <b>{teams}</b> <span>{teams === 1 ? 'team' : 'teams'}</span>
+                    </div>
+                    <div className="member-actions" onClick={(e) => e.stopPropagation()}>
+                      {/* A name nobody has linked is anyone's to correct; a linked one is not. */}
+                      {canEdit && (
+                        <button className="icon-btn" title="Edit" aria-label={`Edit ${m.name}`} onClick={() => setEditMember(m)}><Edit3 size={17} /></button>
+                      )}
+                      {isAdmin && (
+                        <button className="icon-btn danger" title="Delete" aria-label={`Delete ${m.name}`} onClick={() => remove(m)}><Trash2 size={17} /></button>
+                      )}
+                    </div>
                   </div>
-                  <div className="member-tags">
-                    {batch && currentBatch && <span className="mini-tag">{m.batch || currentBatch}</span>}
-                    {m.section && <span className="mini-tag">{sectionLabel(m.section)}</span>}
-                    <span className={`mini-tag ${m.gender}`}>{m.gender === 'male' ? 'M' : 'F'}</span>
-                    <span className="mini-tag bg">{m.background === 'engineering' ? 'Eng' : 'Non-eng'}</span>
-                    <span className="mini-tag domain" style={{ color: domainColor(m.domain), background: domainColor(m.domain) + '22' }}>{domainAbbr(m.domain)}</span>
-                    <span className="mini-tag count">{teamCounts[m.id] === 1 ? '1 team' : `${teamCounts[m.id] || 0} teams`}</span>
-                    {(m.skills || []).slice(0, 3).map((w) => <span key={w} className={`mini-tag${skill && hasWord([skill], w) ? ' word-hit' : ''}`}>{w}</span>)}
-                  </div>
-                </div>
-                <div className="member-actions" onClick={(e) => e.stopPropagation()}>
-                  {/* A name nobody has linked is anyone's to correct; a linked one is not. */}
-                  {(isAdmin || !m.uid || m.uid === user?.uid) && (
-                    <button className="icon-btn" title="Edit" aria-label={`Edit ${m.name}`} onClick={() => setEditMember(m)}><Edit3 size={16} /></button>
-                  )}
-                  {isAdmin && (
-                    <button className="icon-btn danger" title="Delete" aria-label={`Delete ${m.name}`} onClick={() => remove(m)}><Trash2 size={16} /></button>
-                  )}
-                </div>
-              </div>
-            ))}
+                </Fragment>
+              );
+            })}
           </div>
           {filtered.length > limit && (
             <div className="show-more">
@@ -196,6 +218,11 @@ export default function MembersPage() {
     </div>
   );
 }
+
+// The split as a bar: ink for the first group, the open part for the second.
+const Balance = ({ a, b }) => (
+  <span className="balance" aria-hidden="true"><i style={{ width: `${a + b ? (a / (a + b)) * 100 : 50}%` }} /></span>
+);
 
 function MemberModal({ member, onClose }) {
   const { isAdmin, config } = useAppData();

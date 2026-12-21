@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef, createContext, useContext, lazy, Suspense } from 'react';
+import { useState, useEffect, useMemo, useRef, createContext, useContext, Suspense } from 'react';
 import { Routes, Route, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   subscribeRoster, subscribeCompetitions, subscribeConfig, subscribeRequests, subscribeStatus, retryLoad, networkBack, catchUpSoon,
@@ -7,7 +7,7 @@ import {
 import { subscribeAuth, takeReturnPath, emailAllowed, signOutUser, ALLOWED_EMAIL_DOMAIN } from './supabase/auth';
 import { inBatch } from './utils';
 import {
-  X, WifiOff, ShieldAlert, HardDrive, RefreshCw, CloudOff, Plus, Home, Trophy, CalendarDays, Users, HelpCircle, BookOpen, ShieldCheck, MoreHorizontal, LayoutGrid,
+  X, WifiOff, ShieldAlert, HardDrive, RefreshCw, CloudOff, Plus, Home, Trophy, CalendarDays, Users, HelpCircle, BookOpen, ShieldCheck, MoreHorizontal, LayoutGrid, MousePointer2, Play,
 } from 'lucide-react';
 import Dashboard from './pages/Dashboard';
 import MembersPage from './pages/MembersPage';
@@ -15,14 +15,20 @@ import CompetitionPage from './pages/CompetitionPage';
 import MySeason from './pages/MySeason';
 import TeamPage from './pages/TeamPage';
 // Loaded when opened: they carry the season map.
-const PlaybookPage = lazy(() => import('./pages/PlaybookPage'));
-const SeasonPage = lazy(() => import('./pages/SeasonPage'));
+const PlaybookPage = lazyPage(() => import('./pages/PlaybookPage'));
+const SeasonPage = lazyPage(() => import('./pages/SeasonPage'));
+// The guided tour and the film player load only when someone opens them.
+const Tour = lazyOverlay(() => import('./tour/Tour'));
+const FilmPlayer = lazyOverlay(() => import('./film/FilmPlayer'));
+const TOUR_DONE = 'ct_tour_done';
 import MemberProfile from './pages/MemberProfile';
 import CalendarPage from './pages/CalendarPage';
 import Instructions from './pages/Instructions';
 import AdminPage from './pages/AdminPage';
 import CompetitionFormModal from './components/CompetitionFormModal';
 import AuthScreen from './components/AuthScreen';
+import { Mark } from './components/Logo';
+import { lazyOverlay, lazyPage } from './lazyPart';
 import ClaimProfileModal from './components/ClaimProfileModal';
 import AccountMenu from './components/AccountMenu';
 
@@ -59,6 +65,8 @@ export default function App() {
   const [showClaim, setShowClaim] = useState(false);
   const [claimDismissed, setClaimDismissed] = useState(() => sessionStorage.getItem('ct_claimDismissed') === '1');
   const [viewAsId, setViewAsId] = useState(''); // admin-only "view as" override
+  const [tourOn, setTourOn] = useState(false); // the guided tour (UI only)
+  const [filmOn, setFilmOn] = useState(false); // the launch film player
   const [paused, setPaused] = useState(false); // listener hygiene: detach when tab hidden
   const [, setTick] = useState(0); // heartbeat → keeps relative dates fresh
   const seededRef = useRef(false);
@@ -212,7 +220,22 @@ export default function App() {
 
   const dismissClaim = () => { setClaimDismissed(true); sessionStorage.setItem('ct_claimDismissed', '1'); };
 
-  const splash = <div className="auth-splash"><span className="logo-icon" aria-hidden="true" /> Loading…</div>;
+  // The guided tour: once on a first visit after signing in, and from Help or
+  // More whenever someone asks. It only points; it never taps anything. It starts
+  // by itself only on the two front pages, so it never pulls anyone away from a
+  // team or competition link they just opened.
+  useEffect(() => {
+    if (!uid || loading || tourOn || showClaim) return undefined;
+    let done = true;
+    try { done = !!localStorage.getItem(TOUR_DONE); } catch { /* blocked storage: skip */ }
+    if (done || !['/', '/competitions'].includes(location.pathname)) return undefined;
+    const t = setTimeout(() => setTourOn('auto'), 1400);
+    return () => clearTimeout(t);
+  }, [uid, loading, showClaim, location.pathname]); // eslint-disable-line react-hooks/exhaustive-deps
+  const startTour = () => { setMobileOpen(false); setTourOn(true); };
+  const endTour = () => { setTourOn(false); try { localStorage.setItem(TOUR_DONE, '1'); } catch { /* fine */ } };
+
+  const splash = <div className="auth-splash"><Mark size={48} className="mark-breathe" /> Loading…</div>;
   if (user === undefined) {
     if (!unreachable && !slow) return splash;
     return <div className="auth-screen"><LoadFailed busy={!unreachable} onRetry={() => window.location.reload()} /></div>;
@@ -281,12 +304,13 @@ export default function App() {
     <AppContext.Provider value={{
       user, me, isAdmin, config, members, allMembers, currentBatch, competitions, allTeams, requests, loading,
       viewMember, viewMemberId, setViewMember, openClaim: () => setShowClaim(true),
+      startTour, openFilm: () => { setMobileOpen(false); setFilmOn(true); },
     }}>
       <div className="app-layout">
         <header className="top-nav">
           <div className="nav-left">
             <NavLink to="/" className="logo">
-              <span className="logo-icon" aria-hidden="true" />
+              <Mark size={34} />
               <span>CaseTracker</span>
             </NavLink>
             <nav className="nav-links" aria-label="Main">
@@ -327,6 +351,7 @@ export default function App() {
           <>
             <button className="sheet-scrim" aria-label="Close the menu" onClick={() => setMobileOpen(false)} />
             <nav className="more-sheet" id="more-sheet" aria-label="More">
+              <div className="more-head" aria-hidden="true"><Mark size={30} /><span>CaseTracker</span></div>
               {NAV.filter((n) => !n.tab).map((n) => (
                 <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => `more-item${isActive ? ' active' : ''}`}>
                   <n.icon size={19} /> {n.label}
@@ -336,6 +361,8 @@ export default function App() {
                 <NavLink to="/admin" className={({ isActive }) => `more-item${isActive ? ' active' : ''}`}><ShieldCheck size={19} /> Admin</NavLink>
               )}
               <button className="more-item" onClick={() => { setMobileOpen(false); setShowAdd(true); }}><Plus size={19} /> New competition</button>
+              <button className="more-item" onClick={startTour}><MousePointer2 size={19} /> Take the tour</button>
+              <button className="more-item" onClick={() => { setMobileOpen(false); setFilmOn(true); }}><Play size={19} /> Watch the film</button>
             </nav>
           </>
         )}
@@ -387,6 +414,8 @@ export default function App() {
 
       {showAdd && <CompetitionFormModal onClose={() => setShowAdd(false)} />}
       {showClaim && <ClaimProfileModal onClose={() => setShowClaim(false)} />}
+      {tourOn && <Suspense fallback={null}><Tour onClose={endTour} onFail={() => setTourOn(false)} quiet={tourOn === 'auto'} season={season} /></Suspense>}
+      {filmOn && <Suspense fallback={null}><FilmPlayer onClose={() => setFilmOn(false)} /></Suspense>}
     </AppContext.Provider>
   );
 }
