@@ -1,14 +1,23 @@
 #!/usr/bin/env node
-// Unstop sync — the engine behind the GitHub Action (Supabase edition).
+// Competition sync — the engine behind the GitHub Action (Supabase edition).
 //
-// Every run (crons :11 and :41):
+// Every run (hourly, at :11):
 //   1. Drain the `sync_requests` queue (in-app "Add by link").
 // Full runs only (the every-2-hours cron sets FORCE_FULL=1, or set it locally):
-//   2. Bulk sync of every relevant open competition (lib/relevance.mjs picks
-//      them, company flagships included) — diff-aware: writes ONLY
+//   2. Bulk sync of every relevant open competition on Unstop (lib/relevance.mjs
+//      picks them, company flagships included) — diff-aware: writes ONLY
 //      rows whose volatile fields actually changed, so the bot doesn't spam
 //      realtime events at every connected client.
-//   3. Auto-close synced comps whose deadline passed.
+//  2b. The same for two more sources, after Unstop so a competition listed on
+//      both stays the Unstop row (it carries registration counts):
+//        InsideIIM     one public page, insideiim.com/competitions (lib/insideiim.mjs)
+//        GradPartners  one public list request, the one its site makes (lib/gradpartners.mjs)
+//      lib/sources.mjs: each writes only rows of its own source; a competition
+//      another source (or a person) already listed is left alone; rows people
+//      edited or deleted are never touched. A source that fails is logged and
+//      skipped; it never fails the run.
+//   3. Auto-close synced comps whose deadline passed (Unstop, InsideIIM and
+//      GradPartners rows; never one a person edited).
 //   4. Archive: completed comps >30 days past deadline drop out of the
 //      client's live query (archived = true).
 //   5. Queue GC: delete error'd sync_requests older than 7 days.
@@ -25,6 +34,13 @@ import {
 import { publishCalendar } from './lib/ics.mjs';
 import { classify } from './lib/relevance.mjs';
 import { fetchWebCompetition, upsertWebComp } from './lib/web.mjs';
+import { fetchHandEdited, runSource, describeSummary } from './lib/sources.mjs';
+import { fetchInsideiim } from './lib/insideiim.mjs';
+import { fetchGradpartners } from './lib/gradpartners.mjs';
+
+// The extra sources, in the order they run (after Unstop). Each row's id is
+// "<source>_<the site's own id>".
+const OTHER_SOURCES = [['insideiim', fetchInsideiim], ['gradpartners', fetchGradpartners]];
 
 const supa = openSupa();
 const isFullRun = process.env.FORCE_FULL === '1';
@@ -69,11 +85,12 @@ if (!isFullRun) {
 // ── 2. bulk sync (diff-aware) ────────────────────────
 // Reads every open listing and keeps the ones lib/relevance.mjs picks.
 const existing = await fetchAllRows(() => supa.from('competitions')
-  .select('id, unstop_id, name, external_link, deadline, status, prize, register_count, views_count, archived, source, timeline, tags')
+  .select('id, unstop_id, name, organizer, external_link, deadline, status, prize, register_count, views_count, archived, source, timeline, tags')
   .order('id'));
 const index = indexExisting(existing);
 index.handTagged = await fetchHandTagged(supa); // their tags are left as people set them
 let added = 0, updated = 0, unchanged = 0, flagships = 0;
+const addedRows = []; // the other sources dedupe against these too
 let syncError = null;
 try {
   const picked = (await fetchOpenListings()).map((raw) => ({ raw, hit: classify(raw) })).filter((x) => x.hit);
@@ -89,11 +106,22 @@ try {
       } catch (e) { console.log(`details skipped for ${row.name}: ${e?.message || e}`); }
     }
     const res = await upsertComp(supa, index, row);
-    if (res.action === 'added') { added++; console.log(`added ${row.name} (${row.organizer})`); }
+    if (res.action === 'added') { added++; addedRows.push(row); console.log(`added ${row.name} (${row.organizer})`); }
     else if (res.action === 'updated') updated++;
     else unchanged++;
   }
 } catch (e) { syncError = e; } // housekeeping below still runs; the job fails at the end
+
+// ── 2b. InsideIIM, GradPartners ──────────────────────
+// Runs even if Unstop failed. runSource() never throws.
+const handEdited = await fetchHandEdited(supa, OTHER_SOURCES.map(([source]) => `${source}_`));
+const pool = [...existing, ...addedRows];
+const sourceLines = [];
+for (const [source, fetchRows] of OTHER_SOURCES) {
+  const summary = await runSource(supa, source, () => fetchRows(), pool, handEdited);
+  sourceLines.push(describeSummary(source, summary));
+  console.log(sourceLines.at(-1));
+}
 
 // ── 3. status + 4. archive, by date ──────────────────
 // Registration closed → ongoing; competition over → completed; 30 days after
@@ -118,7 +146,8 @@ for (const r of existing) {
   if (r.archived) continue;
   const end = endDateOf(r);
   const patch = {};
-  if (r.source === 'unstop' && r.status !== 'completed' && r.deadline && r.deadline < today) {
+  const closable = r.source === 'unstop' || (OTHER_SOURCES.some(([s]) => s === r.source) && !handEdited.has(r.id));
+  if (closable && r.status !== 'completed' && r.deadline && r.deadline < today) {
     const status = statusFor(r, today);
     if (status !== r.status) patch.status = status;
   }
@@ -150,7 +179,7 @@ try {
 } catch (e) { calendar = `skipped (${e?.message || e})`; }
 console.log(`calendar: ${calendar}`);
 
-console.log(`Full sync done — queue:${queued} (${queueErr} err) · added:${added} · updated:${updated} · unchanged:${unchanged} · closed:${closed} · archived:${archived} · kept after a date edit:${kept} · reqGC:${gcReqs} · calendar: ${calendar}`);
+console.log(`Full sync done — queue:${queued} (${queueErr} err) · unstop added:${added} · updated:${updated} · unchanged:${unchanged} · ${sourceLines.join(' · ')} · closed:${closed} · archived:${archived} · kept after a date edit:${kept} · reqGC:${gcReqs} · calendar: ${calendar}`);
 if (syncError) {
   console.error(`Unstop sync failed: ${syncError?.message || syncError}`);
   process.exit(1);
