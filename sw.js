@@ -1,7 +1,8 @@
 /* CaseTracker service worker — makes the app installable & offline-friendly.
    App shell is cached; Supabase and Google APIs always hit the network so
    live data is never stale. Bump CACHE to invalidate old caches. */
-const CACHE = 'casetracker-v4';
+const CACHE = 'casetracker-v5';
+const SCOPE = new URL(self.registration.scope).pathname; // /casetracker/
 const SHELL = [self.registration.scope, self.registration.scope + 'index.html'];
 
 self.addEventListener('install', (e) => {
@@ -22,8 +23,11 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  // Never intercept live-data / third-party hosts — let the network handle them.
-  if (/supabase\.co|supabase\.in|googleapis|gstatic|accounts\.google/.test(url.hostname)) return;
+  // Only this app's own files. Live data, fonts, competition logos and the
+  // launch film (it lives beside the app, at /films/) go straight to the network.
+  if (url.origin !== self.location.origin || !url.pathname.startsWith(SCOPE)) return;
+  // Parts of a file (video seeking) can't be cached.
+  if (req.headers.has('range')) return;
 
   // Navigations: network-first, fall back to cached app shell (offline = app still opens).
   if (req.mode === 'navigate') {
@@ -31,19 +35,18 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // Same-origin static assets: cache-first with runtime caching.
-  e.respondWith((async () => {
-    const cached = await caches.match(req);
-    if (cached) return cached;
-    try {
-      const res = await fetch(req);
-      if (res.ok && url.origin === self.location.origin) {
-        const copy = res.clone();
-        (await caches.open(CACHE)).put(req, copy);
-      }
-      return res;
-    } catch {
-      return cached;
-    }
-  })());
+  const save = async (res) => {
+    if (res.ok) { const copy = res.clone(); (await caches.open(CACHE)).put(req, copy).catch(() => {}); }
+    return res;
+  };
+
+  // Built files carry a hash in their name, so a saved copy is never out of date.
+  if (url.pathname.startsWith(SCOPE + 'assets/')) {
+    e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then(save)));
+    return;
+  }
+
+  // Icons, the manifest and the like keep their names when they change:
+  // newest first, the saved copy only when offline.
+  e.respondWith(fetch(req).then(save).catch(async () => (await caches.match(req)) || Response.error()));
 });
