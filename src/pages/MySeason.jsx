@@ -74,7 +74,9 @@ export default function MySeason() {
       .then((map) => {
         if (stop) return;
         const series = (map.default || map).series || [];
-        setSoon(openingSoon(series, competitions, istToday(), 45).slice(0, 6));
+        // At most two that are already open: those are on the board anyway.
+        const all = openingSoon(series, competitions, istToday(), 45);
+        setSoon([...all.filter((e) => e.open).slice(0, 2), ...all.filter((e) => !e.open)].slice(0, 6));
       })
       .catch(() => { if (!stop) setSoon([]); });
     return () => { stop = true; };

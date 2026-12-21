@@ -83,6 +83,7 @@ export default function Tour({ onClose, season }) {
   const [skipped, setSkipped] = useState(() => new Set());
   const [tapping, setTapping] = useState(0);
   const [ticketPos, setTicketPos] = useState(null);
+  const [seeking, setSeeking] = useState(false); // on the way to a stop that isn't on screen yet
 
   const start = useRef(location.pathname);
   const compPath = useRef('');
@@ -145,7 +146,12 @@ export default function Tour({ onClose, season }) {
     const step = steps[i];
     const path = routeFor(step);
     if (!path) { setSkipped((s) => new Set(s).add(step.key)); go(i + dir, dir); return; }
-    if (path !== location.pathname) navigate(path);
+    if (path !== location.pathname) {
+      // Leave the old stop behind with its page: no ticket about a button that's gone.
+      setRect(null);
+      setSeeking(true);
+      navigate(path);
+    }
     const began = Date.now();
     const look = () => {
       if (my !== seek.current) return;
@@ -154,6 +160,7 @@ export default function Tour({ onClose, season }) {
         targetRef.current = el;
         bring(el);
         setAt(i);
+        setSeeking(false);
         requestAnimationFrame(() => { if (my === seek.current) measure(); });
         return;
       }
@@ -254,12 +261,12 @@ export default function Tour({ onClose, season }) {
             )}
           {tapping > 0 && !reduced && <span className="tour-ripple" />}
         </span>
-        {step && <span className="tour-verb">{step.verb}</span>}
+        {step && !seeking && <span className="tour-verb">{step.verb}</span>}
       </div>
 
       <section
         ref={ticketRef}
-        className={`tour-ticket${ticketPos?.dock || !ticketPos ? ' dock' : ''}${step ? '' : ' waiting'}`}
+        className={`tour-ticket${ticketPos?.dock || !ticketPos ? ' dock' : ''}${step && !seeking ? '' : ' waiting'}`}
         style={ticketPos && !ticketPos.dock ? { left: ticketPos.left, top: ticketPos.top } : undefined}
         role="dialog"
         aria-modal="true"
@@ -282,7 +289,7 @@ export default function Tour({ onClose, season }) {
           <div className="tour-actions">
             <button className="tour-skip" onClick={onClose}>{last ? 'Close' : 'Skip the tour'}</button>
             {at > 0 && <button className="btn btn-secondary" onClick={back}>Back</button>}
-            <button className="btn btn-primary" onClick={last ? onClose : next} disabled={!step}>{last ? 'Done' : 'Next'}</button>
+            <button className="btn btn-primary" onClick={last ? onClose : next} disabled={!step || seeking}>{last ? 'Done' : 'Next'}</button>
           </div>
         </div>
       </section>

@@ -1,10 +1,12 @@
 // Where the launch film lives, and when the silent loop may play.
 // The files sit on the main site, same origin as the app in production.
+// Raise V when the film changes, so nobody is shown a saved copy of the old one.
 const ORIGIN = 'https://derajyojith.dev';
+const V = '?v=2';
 export const FILM = {
-  full: `${ORIGIN}/films/casetracker.mp4`, // 14.6 MB, with sound
-  loop: `${ORIGIN}/films/casetracker-card.mp4`, // 2.4 MB, silent, loops
-  poster: `${ORIGIN}/films/casetracker.jpg`, // 205 KB
+  full: `${ORIGIN}/films/casetracker.mp4${V}`, // 14.3 MB, with sound
+  loop: `${ORIGIN}/films/casetracker-card.mp4${V}`, // 2.4 MB, silent, loops
+  poster: `${ORIGIN}/films/casetracker.jpg${V}`, // 227 KB
   length: '0:36',
 };
 

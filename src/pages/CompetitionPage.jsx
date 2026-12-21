@@ -182,7 +182,9 @@ export default function CompetitionPage() {
     const on = !interestedIds.has(member.id);
     try {
       await setInterest(id, member.id, on);
-      showToast(on ? `${member.name} marked interested.` : `${member.name} is no longer marked interested.`);
+      const self = member.id === me?.id;
+      if (self) showToast(on ? 'You’re on the interested list.' : 'You’re off the interested list.');
+      else showToast(on ? `${member.name} marked interested.` : `${member.name} is no longer marked interested.`);
     } catch (e) { showError(e); }
   };
 

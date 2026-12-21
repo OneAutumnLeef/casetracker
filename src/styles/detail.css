@@ -458,7 +458,10 @@ a.chip-name:hover { text-decoration: underline; text-decoration-thickness: 2px; 
 
   .interest-bar { margin-bottom: 26px; }
   .interest-actions { width: 100%; }
-  .interest-actions .btn { flex: 1 1 0; }
+  /* Side by side in both states, so a second tap never lands on "Official page". */
+  .interest-actions { flex-wrap: nowrap; gap: 8px; }
+  .interest-actions .btn { flex: 0 0 auto; min-height: 54px; padding: 0 12px; white-space: nowrap; }
+  .interest-actions .btn:only-child, .interest-actions .interest-toggle { flex: 1 1 auto; padding: 0 6px; font-size: 1rem; }
   .detail-desc { font-size: 1.0625rem; }
   .callout { margin-bottom: 32px; }
 
@@ -493,4 +496,10 @@ a.chip-name:hover { text-decoration: underline; text-decoration-thickness: 2px; 
 @media (prefers-reduced-motion: reduce) {
   .interest-toggle.on svg { animation: none; }
   .status-toggle svg { transition: none; }
+}
+
+/* Very narrow phones: one under the other, again in both states. */
+@media (max-width: 350px) {
+  .interest-actions { flex-wrap: wrap; }
+  .interest-actions .btn { flex: 1 1 100%; }
 }

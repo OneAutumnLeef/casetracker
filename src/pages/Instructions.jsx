@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { MousePointer2, Play } from 'lucide-react';
 import { useAppData } from '../App';
+import { FILM } from '../film/film';
 
 const STEPS = [
   {
@@ -56,7 +57,7 @@ export default function Instructions() {
 
       <div className="help-lead">
         <button type="button" className="film-thumb" onClick={openFilm} aria-label="Watch the film, 36 seconds">
-          <img src="https://derajyojith.dev/films/casetracker.jpg" alt="" loading="lazy" decoding="async" width="1600" height="900" />
+          <img src={FILM.poster} alt="" loading="lazy" decoding="async" width="1600" height="900" />
           <span className="film-play" aria-hidden="true"><Play size={18} fill="currentColor" /></span>
           <span className="film-time" aria-hidden="true">0:36</span>
         </button>
