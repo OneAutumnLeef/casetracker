@@ -30,7 +30,9 @@ const FinishedNote = lazy(() => import('../components/SeasonSlots').then((m) => 
 import BatchPicker from '../components/BatchPicker';
 import {
   composition, deadlineInfo, formatDate, domainColor, domainAbbr, domainCounts, sectionsIn, sectionLabel, inBatch, safeUrl,
+  colorForName, initials, isFlagship,
 } from '../utils';
+import Countdown, { urgency } from '../components/Countdown';
 
 const shuffle = (arr) => {
   const a = [...arr];
@@ -443,20 +445,52 @@ export default function CompetitionPage() {
     <div className="animate-fade-up">
       <Link to="/competitions" className="back-link"><ArrowLeft size={16} /> All competitions</Link>
 
-      <div className="detail-hero">
-        {competition.imageUrl
-          ? <img className="detail-img" src={competition.imageUrl} alt={competition.name} onError={(e) => { e.currentTarget.style.display = 'none'; }} />
-          : <h1 className="detail-watermark">{competition.name?.substring(0, 3).toUpperCase()}</h1>}
-        <span className={`status-pill ${competition.status || 'upcoming'} hero-pill`}>{competition.status || 'upcoming'}</span>
+      <header className="detail-head">
+        <div className="detail-logo" style={{ '--mono': colorForName(competition.organizer || competition.name) }}>
+          <span className="monogram" aria-hidden="true">{initials(competition.organizer || competition.name)}</span>
+          {competition.imageUrl && <img className="detail-img" src={competition.imageUrl} alt="" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}
+        </div>
+        <div className="detail-head-body">
+          <div className="comp-topline">
+            <span className={`status-pill ${competition.status || 'upcoming'}`}>{competition.status || 'upcoming'}</span>
+            {isFlagship(competition) && <span className="status-pill flagship"><Star size={12} /> Flagship</span>}
+          </div>
+          <h1 className={`detail-title${(competition.name || '').length > 38 ? ' long' : ''}`}>{competition.name}</h1>
+          {competition.organizer && <p className="detail-org">{competition.organizer}</p>}
+        </div>
+      </header>
+
+      <div className="key-facts">
+        <Countdown comp={competition} big dateFormat={{ weekday: 'short', day: 'numeric', month: 'short' }} />
+        <span className="badge"><Users size={13} /> {competition.isIndividual ? 'Individual' : (competition.teamSizeLabel || competition.teamSize || 'Team size varies')}</span>
+        {competition.prize && competition.prize !== 'TBA' && <span className="badge strong"><Award size={13} /> {competition.prize}</span>}
+      </div>
+
+      <div className="interest-bar">
+        <span className="interest-info">
+          <Heart size={16} /> <strong>{interestedIds.size}</strong> interested{interestedFreeCount > 0 ? ` · ${interestedFreeCount} still free` : ''}
+        </span>
+        <span className="interest-actions">
+          {safeUrl(competition.externalLink) && (
+            <a href={safeUrl(competition.externalLink)} target="_blank" rel="noopener noreferrer" className="btn btn-secondary stack-only">
+              Official page <ExternalLink size={15} />
+            </a>
+          )}
+          {viewMember ? (
+            <button className={`btn ${myInterest ? 'btn-secondary on' : 'btn-primary'} interest-toggle`} aria-pressed={myInterest} onClick={() => toggleInterestFor(viewMember)}>
+              <Star size={16} className={myInterest ? 'filled' : ''} /> {myInterest ? 'You’re interested' : 'I’m interested'}
+            </button>
+          ) : (
+            <button className="btn btn-primary" onClick={openClaim}><UserSearch size={16} /> Find my name first</button>
+          )}
+        </span>
       </div>
 
       <div className="detail-content">
         <div className="detail-main">
-          <h1 className="detail-title">{competition.name}</h1>
-          {competition.organizer && <p className="detail-org">{competition.organizer}</p>}
-          {(competition.tags?.length > 0) && (
-            <div className="tag-row" style={{ marginBottom: 20 }}>
-              {competition.tags.map((t) => <span key={t} className="theme-tag">{t}</span>)}
+          {(competition.tags || []).some((t) => t !== 'Flagship') && (
+            <div className="tag-row detail-tags">
+              {competition.tags.filter((t) => t !== 'Flagship').map((t) => <span key={t} className="theme-tag">{t}</span>)}
             </div>
           )}
           {competition.description && <p className="detail-desc">{competition.description}</p>}
@@ -476,22 +510,9 @@ export default function CompetitionPage() {
 
           {upgraded && <Suspense fallback={null}><PastSeasons competition={competition} /></Suspense>}
 
-          <div className="interest-bar">
-            <span className="interest-info">
-              <Heart size={15} /> <strong>{interestedIds.size}</strong> interested{interestedFreeCount > 0 ? ` · ${interestedFreeCount} still free` : ''}
-            </span>
-            {viewMember ? (
-              <button className={`btn ${myInterest ? 'btn-secondary' : 'btn-primary'} interest-toggle`} onClick={() => toggleInterestFor(viewMember)}>
-                <Star size={15} className={myInterest ? 'filled' : ''} /> {myInterest ? "You're in" : "I'm interested"}
-              </button>
-            ) : (
-              <button className="btn btn-secondary" onClick={openClaim}><UserSearch size={15} /> Find my name first</button>
-            )}
-          </div>
-
           {/* ── Team builder ── */}
-          <div className="builder-head">
-            <h2 className="section-title sm">Teams ({teams.length})</h2>
+          <div className="builder-head" id="teams">
+            <h2 className="section-title sm">Teams <span className="count-badge big">{teams.length}</span></h2>
             <div className="builder-actions">
               {isAdmin && (
                 <>
@@ -605,7 +626,7 @@ export default function CompetitionPage() {
           <div className="panel">
             <h3 className="panel-title">Details</h3>
             <Detail label="Status" value={<span className={`status-pill ${competition.status || 'upcoming'}`}>{competition.status || 'upcoming'}</span>} />
-            <Detail label="Deadline" value={<span className={`deadline-tag ${dl.tone}`}>{competition.deadline ? `${formatDate(competition.deadline)} · ${dl.label}` : 'TBA'}</span>} />
+            <Detail label="Deadline" value={<span className={`deadline-tag ${urgency(dl)}`}>{competition.deadline ? `${formatDate(competition.deadline)} · ${dl.label}` : 'TBA'}</span>} />
             <Detail label="Team size" value={competition.isIndividual ? 'Individual' : (competition.teamSizeLabel || competition.teamSize || 'Varies')} />
             <Detail label="Rounds" value={competition.rounds || 'Not known'} />
             <Detail label="Prize" value={competition.prize || 'TBA'} icon={<Award size={14} />} />
@@ -634,7 +655,7 @@ export default function CompetitionPage() {
         </aside>
       </div>
 
-      {flash && <div className="toast">{flash}</div>}
+      {flash && <div className="toast" role="status">{flash}</div>}
 
       {inviting && inviteTeam && (
         <InviteModal

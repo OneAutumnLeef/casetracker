@@ -6,7 +6,9 @@ import {
 } from './supabase/services';
 import { subscribeAuth, takeReturnPath, emailAllowed, signOutUser, ALLOWED_EMAIL_DOMAIN } from './supabase/auth';
 import { inBatch } from './utils';
-import { Menu, X, WifiOff, ShieldAlert, HardDrive, RefreshCw, CloudOff } from 'lucide-react';
+import {
+  X, WifiOff, ShieldAlert, HardDrive, RefreshCw, CloudOff, Plus, Home, Trophy, CalendarDays, Users, HelpCircle, BookOpen, ShieldCheck, MoreHorizontal, LayoutGrid,
+} from 'lucide-react';
 import Dashboard from './pages/Dashboard';
 import MembersPage from './pages/MembersPage';
 import CompetitionPage from './pages/CompetitionPage';
@@ -29,15 +31,16 @@ export const useAppData = () => useContext(AppContext);
 
 // With a linked name on the new database, "/" is My season and the list of
 // competitions moves to /competitions. Everyone else lands on the list.
+// `tab`: on a phone it sits in the bar at the bottom; the rest go under More.
 const navFor = (season, upgraded) => [
   ...(season
-    ? [{ to: '/', label: 'My season', end: true }, { to: '/competitions', label: 'Competitions' }]
-    : [{ to: '/', label: 'Overview', end: true }]),
-  { to: '/calendar', label: 'Calendar' },
-  { to: '/members', label: 'Community' },
-  { to: '/help', label: 'Help' },
+    ? [{ to: '/', label: 'My season', short: 'Season', end: true, icon: Home, tab: true }, { to: '/competitions', label: 'Competitions', icon: Trophy, tab: true }]
+    : [{ to: '/', label: 'Overview', end: true, icon: LayoutGrid, tab: true }]),
+  { to: '/calendar', label: 'Calendar', icon: CalendarDays, tab: true },
+  { to: '/members', label: 'Community', icon: Users, tab: true },
+  { to: '/help', label: 'Help', icon: HelpCircle },
   // The season calendar is a link on the Playbook page, to keep the menu short.
-  ...(upgraded ? [{ to: '/playbook', label: 'Playbook' }] : []),
+  ...(upgraded ? [{ to: '/playbook', label: 'Playbook', icon: BookOpen }] : []),
 ];
 
 export default function App() {
@@ -64,6 +67,12 @@ export default function App() {
   const navigate = useNavigate();
 
   useEffect(() => { setMobileOpen(false); }, [location]);
+  useEffect(() => {
+    if (!mobileOpen) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') setMobileOpen(false); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [mobileOpen]);
 
   // ── Auth ───────────────────────────────────────────
   useEffect(() => {
@@ -179,6 +188,12 @@ export default function App() {
   const currentBatch = config?.currentBatch || '';
   const members = useMemo(() => allMembers.filter((m) => inBatch(m, currentBatch, currentBatch)), [allMembers, currentBatch]);
   const isAdmin = isAdminUser(user, config);
+  // Invites to me and people asking to join my teams: a count on the home tab.
+  const waitingOnMe = useMemo(() => {
+    if (!me) return 0;
+    const mine = new Set(allTeams.filter((t) => t.memberIds?.includes(me.id)).map((t) => t.id));
+    return requests.filter((r) => (r.direction === 'invite' ? r.memberId === me.id : mine.has(r.teamId))).length;
+  }, [requests, allTeams, me]);
 
   // Auto-claim: roster entry pre-loaded with my email and not yet linked.
   useEffect(() => {
@@ -259,7 +274,7 @@ export default function App() {
   const season = !!config?.upgraded && !!me;
   const NAV = navFor(season, !!config?.upgraded);
   const home = loading
-    ? <div className="animate-fade-up"><div className="season-block skeleton" style={{ height: 180 }} /><div className="season-block skeleton" style={{ height: 120 }} /></div>
+    ? <div className="animate-fade-up" aria-busy="true"><div className="skeleton skel-title" /><div className="season-block skeleton" style={{ height: 180 }} /><div className="season-block skeleton" style={{ height: 120 }} /></div>
     : season ? <MySeason /> : <Dashboard landing onAdd={() => setShowAdd(true)} />;
 
   return (
@@ -274,10 +289,11 @@ export default function App() {
               <span className="logo-icon" aria-hidden="true" />
               <span>CaseTracker</span>
             </NavLink>
-            <nav className="nav-links">
+            <nav className="nav-links" aria-label="Main">
               {NAV.map((n) => (
                 <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}>
                   {n.label}
+                  {n.end && waitingOnMe > 0 && <span className="nav-count" aria-label={`${waitingOnMe} waiting for you`}>{waitingOnMe}</span>}
                 </NavLink>
               ))}
               {isAdmin && !user.isDemo && (
@@ -286,25 +302,42 @@ export default function App() {
             </nav>
           </div>
           <div className="nav-right">
-            <button className="btn btn-primary" onClick={() => setShowAdd(true)}><span className="wide-only">New competition</span><span className="narrow-only">+ Add</span></button>
-            <AccountMenu onClaim={() => setShowClaim(true)} />
-            <button className="btn-icon mobile-only" onClick={() => setMobileOpen((o) => !o)} aria-label="Menu">
-              {mobileOpen ? <X size={20} /> : <Menu size={20} />}
+            <button className="btn btn-primary nav-add" onClick={() => setShowAdd(true)} aria-label="New competition" title="New competition">
+              <Plus size={17} strokeWidth={2.4} /><span className="wide-only">New competition</span>
             </button>
+            <AccountMenu onClaim={() => setShowClaim(true)} />
           </div>
         </header>
 
+        {/* Phones: the main places sit under the thumb. The rest is under More. */}
+        <nav className="tab-bar" aria-label="Main">
+          {NAV.filter((n) => n.tab).map((n) => (
+            <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => `tab-item${isActive ? ' active' : ''}`}>
+              <span className="tab-icon"><n.icon size={21} />{n.end && waitingOnMe > 0 && <span className="tab-badge">{waitingOnMe}</span>}</span>
+              <span className="tab-label">{n.short || n.label}</span>
+            </NavLink>
+          ))}
+          <button className={`tab-item${mobileOpen || NAV.some((n) => !n.tab && location.pathname.startsWith(n.to)) || location.pathname.startsWith('/admin') ? ' active' : ''}`} onClick={() => setMobileOpen((o) => !o)} aria-expanded={mobileOpen} aria-controls="more-sheet">
+            <span className="tab-icon">{mobileOpen ? <X size={21} /> : <MoreHorizontal size={21} />}</span>
+            <span className="tab-label">More</span>
+          </button>
+        </nav>
+
         {mobileOpen && (
-          <nav className="mobile-nav">
-            {NAV.map((n) => (
-              <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => `mobile-nav-item${isActive ? ' active' : ''}`}>
-                {n.label}
-              </NavLink>
-            ))}
-            {isAdmin && !user.isDemo && (
-              <NavLink to="/admin" className={({ isActive }) => `mobile-nav-item${isActive ? ' active' : ''}`}>Admin</NavLink>
-            )}
-          </nav>
+          <>
+            <button className="sheet-scrim" aria-label="Close the menu" onClick={() => setMobileOpen(false)} />
+            <nav className="more-sheet" id="more-sheet" aria-label="More">
+              {NAV.filter((n) => !n.tab).map((n) => (
+                <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => `more-item${isActive ? ' active' : ''}`}>
+                  <n.icon size={19} /> {n.label}
+                </NavLink>
+              ))}
+              {isAdmin && !user.isDemo && (
+                <NavLink to="/admin" className={({ isActive }) => `more-item${isActive ? ' active' : ''}`}><ShieldCheck size={19} /> Admin</NavLink>
+              )}
+              <button className="more-item" onClick={() => { setMobileOpen(false); setShowAdd(true); }}><Plus size={19} /> New competition</button>
+            </nav>
+          </>
         )}
 
         <div className="banner-stack">
@@ -320,9 +353,11 @@ export default function App() {
           )}
           {!me && allMembers.length > 0 && !claimDismissed && (
             <div className="app-banner claim">
-              <span>Which name on the list is yours? Pick it to join teams and see your deadlines.</span>
-              <button className="banner-btn strong" onClick={() => setShowClaim(true)}>Find my name</button>
-              <button className="banner-btn" onClick={dismissClaim}>Later</button>
+              <span>Pick your name from the batch list to join teams and see your own deadlines.</span>
+              <span className="banner-actions">
+                <button className="banner-btn strong" onClick={() => setShowClaim(true)}>Find my name</button>
+                <button className="banner-btn" onClick={dismissClaim}>Later</button>
+              </span>
             </div>
           )}
         </div>

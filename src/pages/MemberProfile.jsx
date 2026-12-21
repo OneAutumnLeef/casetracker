@@ -32,7 +32,7 @@ export default function MemberProfile() {
           <div className="tags">
             {currentBatch && member.batch && member.batch !== currentBatch && <span className="mini-tag">{member.batch}</span>}
             {member.section && <span className="mini-tag">{sectionLabel(member.section)}</span>}
-            <span className={`mini-tag ${member.gender}`}>{member.gender === 'male' ? '♂ Male' : '♀ Female'}</span>
+            <span className={`mini-tag ${member.gender}`}>{member.gender === 'male' ? 'Male' : 'Female'}</span>
             <span className="mini-tag bg">{member.background === 'engineering' ? 'Engineering' : 'Non-Engineering'}</span>
             <span className="mini-tag domain" style={{ color: domainColor(member.domain), background: domainColor(member.domain) + '22' }}>{member.domain || 'General'}</span>
             <span className="mini-tag count">{memberTeams.length} team{memberTeams.length !== 1 ? 's' : ''}</span>

@@ -4,7 +4,8 @@ import { UserCircle2, LogOut, Eye, BadgeCheck, UserPlus2 } from 'lucide-react';
 import { useAppData } from '../App';
 import { signOutUser } from '../supabase/auth';
 import { errorText } from '../supabase/services';
-import { initials, colorForName } from '../utils';
+import { colorForName } from '../utils';
+import Avatar from './Avatar';
 import MemberCombobox from './MemberCombobox';
 
 // Replaces the old anyone-can-be-anyone <select>: you are your claimed
@@ -36,10 +37,8 @@ export default function AccountMenu({ onClaim }) {
 
   return (
     <div className="account-menu" ref={ref}>
-      <button className={`account-btn${viewingAsOther ? ' viewing' : ''}`} onClick={() => setOpen((o) => !o)} title={name}>
-        <span className="avatar" style={{ background: bg, width: 30, height: 30, fontSize: 12, borderRadius: 9 }}>
-          {initials(name)}
-        </span>
+      <button className={`account-btn${viewingAsOther ? ' viewing' : ''}`} onClick={() => setOpen((o) => !o)} title={name} aria-label={`Account: ${name}`} aria-expanded={open}>
+        <Avatar member={{ name, color: bg }} size={32} />
       </button>
 
       {open && (

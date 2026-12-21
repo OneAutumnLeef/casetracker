@@ -125,7 +125,7 @@ function PlaybookSeries({ seriesKey }) {
         <h1 className="section-title" style={{ marginTop: 6 }}>{name}</h1>
         {open && (
           <Link to={`/competition/${open.id}`} className="btn btn-secondary slim ss-open-link" style={{ marginTop: 14 }}>
-            <span className="status-pill open">Open now</span> {open.name} <ArrowRight size={14} />
+            <span className="status-pill open as-is">Open now</span> {open.name} <ArrowRight size={14} />
           </Link>
         )}
       </div>

@@ -73,61 +73,61 @@ export default function MembersPage() {
     <div className="animate-fade-up">
       <div className="page-header">
         <h1 className="hero-title">Community.</h1>
-        <p>Your batch. Each person is tagged by section, gender and background to help build balanced teams.</p>
+        <p>Your batch, tagged by section, gender and background, so teams come out balanced.</p>
       </div>
 
       {members.length > 0 && (
-        <div className="stat-strip">
+        <div className="stat-strip compact">
           <div className="stat-cell"><div className="stat-value">{c.total}</div><div className="stat-label">People</div></div>
-          <div className="stat-cell"><div className="stat-value">{c.male}/{c.female}</div><div className="stat-label">Male / Female</div></div>
+          <div className="stat-cell"><div className="stat-value">{c.male}/{c.female}</div><div className="stat-label">M / F</div></div>
           <div className="stat-cell"><div className="stat-value">{c.eng}/{c.nonEng}</div><div className="stat-label">Eng / Non-eng</div></div>
-          <div className="stat-cell"><div className="stat-value">{claimedCount}</div><div className="stat-label">Linked accounts</div></div>
+          <div className="stat-cell"><div className="stat-value">{claimedCount}</div><div className="stat-label">Signed in</div></div>
         </div>
       )}
 
       <div className="toolbar">
         <div className="search-bar">
           <Search size={18} />
-          <input className="form-input" placeholder="Search people…" value={search} onChange={(e) => { setSearch(e.target.value); setLimit(PAGE_SIZE); }} />
+          <input className="form-input" type="search" aria-label="Search people" placeholder="Search people" value={search} onChange={(e) => { setSearch(e.target.value); setLimit(PAGE_SIZE); }} />
         </div>
         <BatchPicker value={batch} onChange={(b) => { setBatch(b); setSFilter('all'); setLimit(PAGE_SIZE); }} />
-        <div className="filters">
-          {['all', 'male', 'female'].map((f) => (
-            <button key={f} className={`filter-chip${gFilter === f ? ' active' : ''}`} onClick={() => setGFilter(f)}>
-              {f === 'all' ? 'All' : f[0].toUpperCase() + f.slice(1)}
-            </button>
-          ))}
-          <span className="filter-sep" />
-          {['all', 'engineering', 'non-engineering'].map((f) => (
-            <button key={f} className={`filter-chip${bFilter === f ? ' active' : ''}`} onClick={() => setBFilter(f)}>
-              {f === 'all' ? 'All' : f === 'engineering' ? 'Eng' : 'Non-eng'}
-            </button>
-          ))}
-          {sections.length > 0 && <span className="filter-sep" />}
-          {sections.map((s) => (
-            <button key={s} className={`filter-chip${sFilter === s ? ' active' : ''}`} onClick={() => { setSFilter(sFilter === s ? 'all' : s); setLimit(PAGE_SIZE); }}>
-              {sectionLabel(s)}
-            </button>
-          ))}
-        </div>
-        {config?.upgraded && (skillsUsed.length > 0 || themesUsed.length > 0 || skill || theme) && (
-          <div className="word-filters">
-            <select className="form-input slim" aria-label="Filter by skill" value={skill} onChange={(e) => { setSkill(e.target.value); setLimit(PAGE_SIZE); }}>
-              <option value="">Any skill</option>
-              {skill && !skillsUsed.some((w) => w.word === skill) && <option value={skill}>{skill}</option>}
-              {skillsUsed.map((w) => <option key={w.word} value={w.word}>{w.word} ({w.n})</option>)}
-            </select>
-            <select className="form-input slim" aria-label="Filter by theme" value={theme} onChange={(e) => { setTheme(e.target.value); setLimit(PAGE_SIZE); }}>
-              <option value="">Any theme</option>
-              {theme && !themesUsed.some((w) => w.word === theme) && <option value={theme}>{theme}</option>}
-              {themesUsed.map((w) => <option key={w.word} value={w.word}>{w.word} ({w.n})</option>)}
-            </select>
-          </div>
-        )}
         <div className="toolbar-spacer" />
         {isAdmin && <button className="btn btn-secondary" onClick={() => setShowBulk(true)}><Upload size={16} /> Bulk import</button>}
         <button className="btn btn-primary" onClick={() => setShowAdd(true)}><Plus size={16} /> Add member</button>
       </div>
+      <div className="chip-rail" role="group" aria-label="Filter people">
+        {['all', 'male', 'female'].map((f) => (
+          <button key={f} className={`filter-chip${gFilter === f ? ' active' : ''}`} onClick={() => setGFilter(f)}>
+            {f === 'all' ? 'All' : f[0].toUpperCase() + f.slice(1)}
+          </button>
+        ))}
+        <span className="filter-sep" aria-hidden="true" />
+        {['all', 'engineering', 'non-engineering'].map((f) => (
+          <button key={f} className={`filter-chip${bFilter === f ? ' active' : ''}`} onClick={() => setBFilter(f)}>
+            {f === 'all' ? 'All' : f === 'engineering' ? 'Eng' : 'Non-eng'}
+          </button>
+        ))}
+        {sections.length > 0 && <span className="filter-sep" aria-hidden="true" />}
+        {sections.map((s) => (
+          <button key={s} className={`filter-chip${sFilter === s ? ' active' : ''}`} onClick={() => { setSFilter(sFilter === s ? 'all' : s); setLimit(PAGE_SIZE); }}>
+            {sectionLabel(s)}
+          </button>
+        ))}
+      </div>
+      {config?.upgraded && (skillsUsed.length > 0 || themesUsed.length > 0 || skill || theme) && (
+        <div className="word-filters">
+          <select className="form-input slim" aria-label="Filter by skill" value={skill} onChange={(e) => { setSkill(e.target.value); setLimit(PAGE_SIZE); }}>
+            <option value="">Any skill</option>
+            {skill && !skillsUsed.some((w) => w.word === skill) && <option value={skill}>{skill}</option>}
+            {skillsUsed.map((w) => <option key={w.word} value={w.word}>{w.word} ({w.n})</option>)}
+          </select>
+          <select className="form-input slim" aria-label="Filter by theme" value={theme} onChange={(e) => { setTheme(e.target.value); setLimit(PAGE_SIZE); }}>
+            <option value="">Any theme</option>
+            {theme && !themesUsed.some((w) => w.word === theme) && <option value={theme}>{theme}</option>}
+            {themesUsed.map((w) => <option key={w.word} value={w.word}>{w.word} ({w.n})</option>)}
+          </select>
+        </div>
+      )}
 
       {loading ? (
         <div className="member-grid">{[...Array(8)].map((_, i) => <div key={i} className="member-card skeleton" />)}</div>
@@ -164,17 +164,17 @@ export default function MembersPage() {
                     <span className={`mini-tag ${m.gender}`}>{m.gender === 'male' ? 'M' : 'F'}</span>
                     <span className="mini-tag bg">{m.background === 'engineering' ? 'Eng' : 'Non-eng'}</span>
                     <span className="mini-tag domain" style={{ color: domainColor(m.domain), background: domainColor(m.domain) + '22' }}>{domainAbbr(m.domain)}</span>
-                    <span className="mini-tag count">{teamCounts[m.id] || 0} teams</span>
+                    <span className="mini-tag count">{teamCounts[m.id] === 1 ? '1 team' : `${teamCounts[m.id] || 0} teams`}</span>
                     {(m.skills || []).slice(0, 3).map((w) => <span key={w} className={`mini-tag${skill && hasWord([skill], w) ? ' word-hit' : ''}`}>{w}</span>)}
                   </div>
                 </div>
                 <div className="member-actions" onClick={(e) => e.stopPropagation()}>
                   {/* A name nobody has linked is anyone's to correct; a linked one is not. */}
                   {(isAdmin || !m.uid || m.uid === user?.uid) && (
-                    <button className="icon-btn" title="Edit" onClick={() => setEditMember(m)}><Edit3 size={15} /></button>
+                    <button className="icon-btn" title="Edit" aria-label={`Edit ${m.name}`} onClick={() => setEditMember(m)}><Edit3 size={16} /></button>
                   )}
                   {isAdmin && (
-                    <button className="icon-btn danger" title="Delete" onClick={() => remove(m)}><Trash2 size={15} /></button>
+                    <button className="icon-btn danger" title="Delete" aria-label={`Delete ${m.name}`} onClick={() => remove(m)}><Trash2 size={16} /></button>
                   )}
                 </div>
               </div>
@@ -192,7 +192,7 @@ export default function MembersPage() {
 
       {(showAdd || editMember) && <MemberModal member={editMember} onClose={() => { setShowAdd(false); setEditMember(null); }} />}
       {showBulk && <BulkModal existing={allMembers} currentBatch={currentBatch} onClose={() => setShowBulk(false)} />}
-      {flash && <div className="toast">{flash}</div>}
+      {flash && <div className="toast" role="status">{flash}</div>}
     </div>
   );
 }
@@ -277,7 +277,7 @@ function MemberModal({ member, onClose }) {
           <label className="form-label">Avatar colour</label>
           <div className="color-row">
             {AVATAR_COLORS.map((col) => (
-              <button key={col} className={`swatch${form.color === col ? ' on' : ''}`} style={{ background: col }} onClick={() => set('color', col)} />
+              <button key={col} type="button" aria-label={`Colour ${col}`} aria-pressed={form.color === col} className={`swatch${form.color === col ? ' on' : ''}`} style={{ background: col }} onClick={() => set('color', col)} />
             ))}
           </div>
         </div>

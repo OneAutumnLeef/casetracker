@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { CalendarClock, Check, ChevronRight, Circle, Sparkles, Users, UserSearch } from 'lucide-react';
+import { CalendarClock, Check, ChevronRight, Circle, Sparkles, Users, UserSearch, Clock, PartyPopper } from 'lucide-react';
 import { useAppData } from '../App';
 import {
   answerRequest, updateTeam, fetchTasks, updateTask, teamsArray, errorText, watchBoard,
@@ -73,6 +73,8 @@ export default function MySeason() {
     [me.id, competitions, requests, tasks, nameOf, Math.floor(now / 60000)],
   );
   const groups = grouped(items, showAll ? Infinity : NEXT_UP_LIMIT);
+  const todayCount = items.filter((i) => i.group === 'today').length;
+  const lateCount = items.filter((i) => i.overdue).length;
   const steps = firstSteps({ me, competitions });
   const newHere = steps.some((s) => !s.done);
 
@@ -121,10 +123,19 @@ export default function MySeason() {
     <div className="animate-fade-up my-season">
       <div className="page-header">
         <h1 className="hero-title">My season.</h1>
-        <p>Hi {me.name.split(' ')[0]}. What to do next, and with whom.</p>
+        <p>
+          Hi {me.name.split(' ')[0]}.{' '}
+          {lateCount > 0 ? <strong className="lede-hot">{lateCount === 1 ? '1 thing is late.' : `${lateCount} things are late.`} </strong>
+            : todayCount > 0 ? <strong className="lede-hot">{todayCount === 1 ? '1 thing needs you today.' : `${todayCount} things need you today.`} </strong>
+              : null}
+          {items.length === 0 ? 'Nothing is waiting for you.' : 'Here is what comes next.'}
+        </p>
       </div>
 
       <AnnouncementBanner />
+
+      <div className="season-grid">
+      <div className="season-col">
 
       {newHere && (
         <section className="season-block first-steps">
@@ -143,27 +154,31 @@ export default function MySeason() {
         </section>
       )}
 
-      <section className="season-block">
-        <h2 className="season-title"><CalendarClock size={17} /> Next up</h2>
+      <section className="season-block next-up">
+        <h2 className="season-title"><CalendarClock size={18} /> Next up {items.length > 0 && <span className="count-badge">{items.length}</span>}</h2>
         {items.length === 0 ? (
-          <p className="muted sm">Nothing waiting for you. {myTeams.length ? 'Your teams are on track.' : 'Mark competitions you like, and their deadlines show up here.'}</p>
+          <div className="season-empty">
+            <PartyPopper size={22} />
+            <p>{myTeams.length ? 'All clear. Your teams are on track.' : 'Mark competitions you like, and their deadlines show up here.'}</p>
+            {!myTeams.length && <Link className="btn btn-secondary slim" to="/competitions">Browse competitions</Link>}
+          </div>
         ) : (
           <>
             {groups.map((g) => (
               <div key={g.key} className="next-group">
                 <h3 className="next-group-title">{g.title}</h3>
                 {g.items.map((item) => (
-                  <div key={item.key} className={`next-row${item.overdue ? ' overdue' : ''}`}>
+                  <div key={item.key} className={`next-row ${g.key}${item.overdue ? ' overdue' : ''}`}>
                     <div className="next-main">
                       <span className="next-title">{item.title}</span>
                       <span className="next-sub">
                         <Link to={`/competition/${item.compId}`}>{item.compName}</Link>
                         {item.kind === 'task' && ` · ${item.label}${item.mineToDo ? ', yours' : ''}`}
                       </span>
+                      <span className={`next-when${item.overdue ? ' late' : ''}`}><Clock size={13} /> {item.when}</span>
                     </div>
-                    <span className={`next-when${item.overdue ? ' late' : ''}`}>{item.when}</span>
                     <button
-                      className={`btn slim ${item.action.type.startsWith('open') ? 'btn-secondary' : 'btn-primary'}`}
+                      className={`btn slim ${item.action.type.startsWith('open') || item.action.type === 'task-done' ? 'btn-secondary' : 'btn-primary'}`}
                       onClick={() => act(item)} disabled={!!busy}
                     >{busy === item.key ? 'Saving…' : item.action.label}</button>
                   </div>
@@ -176,10 +191,12 @@ export default function MySeason() {
           </>
         )}
       </section>
+      </div>
 
+      <div className="season-col">
       {myTeams.length > 0 && (
         <section className="season-block">
-          <h2 className="season-title"><Users size={17} /> Your teams</h2>
+          <h2 className="season-title"><Users size={18} /> Your teams <span className="count-badge">{myTeams.length}</span></h2>
           <div className="my-teams">
             {myTeams.map((t) => {
               const next = nextDateFor(t.comp, t, now);
@@ -187,9 +204,11 @@ export default function MySeason() {
                 <Link key={t.id} to={`/team/${t.id}`} className="my-team">
                   <span className="my-team-comp">{t.comp.name}</span>
                   <span className="my-team-name">{t.name}</span>
-                  <span className={`status-chip ${notRegistered(t) ? 'pending' : 'registered'}`}>{stageLabel(t)}</span>
-                  <span className="my-team-faces">
-                    {(t.memberIds || []).slice(0, 5).map((id) => <Avatar key={id} member={memberById.get(id)} size={26} />)}
+                  <span className="my-team-row">
+                    <span className={`status-chip ${notRegistered(t) ? 'pending' : 'registered'}`}>{stageLabel(t)}</span>
+                    <span className="my-team-faces">
+                      {(t.memberIds || []).slice(0, 5).map((id) => <Avatar key={id} member={memberById.get(id)} size={28} />)}
+                    </span>
                   </span>
                   <span className="my-team-next">{next ? `${next.label}: ${whenText(next.at, now, next.hasTime)}` : 'No dates coming up'}</span>
                   <ChevronRight size={16} className="my-team-go" />
@@ -202,7 +221,7 @@ export default function MySeason() {
 
       {needTeam.length > 0 && (
         <section className="season-block">
-          <h2 className="season-title"><UserSearch size={17} /> Still need a team</h2>
+          <h2 className="season-title"><UserSearch size={18} /> Still need a team</h2>
           <div className="need-list">
             {needTeam.map(({ comp, seats, looking }) => (
               <Link key={comp.id} to={`/competition/${comp.id}`} className="need-row">
@@ -219,7 +238,7 @@ export default function MySeason() {
 
       {soon?.length > 0 && (
         <section className="season-block">
-          <h2 className="season-title"><CalendarClock size={17} /> Opening soon</h2>
+          <h2 className="season-title"><CalendarClock size={18} /> Opening soon</h2>
           <p className="muted sm">From past seasons. Dates are a guide, not a promise.</p>
           <div className="need-list">
             {soon.map((e) => (e.open ? (
@@ -239,6 +258,9 @@ export default function MySeason() {
           <Link to="/season" className="link-btn">The whole season, month by month</Link>
         </section>
       )}
+
+      </div>
+      </div>
 
       {/* FEATURES.md section 7: "Add to calendar" for your own dates goes here. */}
 

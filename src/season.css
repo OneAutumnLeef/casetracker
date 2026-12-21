@@ -5,7 +5,7 @@
 /* ── Shared ─────────────────────────────────────────── */
 .ss-stack { display: flex; flex-direction: column; gap: 12px; }
 .ss-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.ss-company { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+.ss-company { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
 .ss-line { font-size: 0.86rem; color: var(--text-2); line-height: 1.5; }
 .ss-section { margin-bottom: 36px; }
 .ss-section-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
@@ -22,20 +22,20 @@
 .ss-seasons li:first-child { border-top: none; padding-top: 2px; }
 .ss-seasons strong { color: var(--white); font-weight: 600; min-width: 3.2em; }
 .ss-seasons span { flex: 1 1 200px; }
-.ss-seasons a { color: #c7bfff; text-underline-offset: 3px; }
+.ss-seasons a { color: var(--accent-ink); text-underline-offset: 3px; }
 
 /* ── Notes ──────────────────────────────────────────── */
 .ss-notes { display: flex; flex-direction: column; gap: 10px; }
 .ss-note { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--r-md); padding: 14px 16px; display: flex; flex-direction: column; gap: 9px; }
 .ss-note-body { color: var(--text); font-size: 0.93rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
-.ss-note-link { display: inline-flex; align-items: center; gap: 6px; color: #c7bfff; font-size: 0.86rem; overflow-wrap: anywhere; word-break: break-word; text-underline-offset: 3px; }
+.ss-note-link { display: inline-flex; align-items: center; gap: 6px; color: var(--accent-ink); font-size: 0.86rem; overflow-wrap: anywhere; word-break: break-word; text-underline-offset: 3px; }
 .ss-note-link svg { flex-shrink: 0; }
 .ss-note-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 10px; font-size: 0.8rem; color: var(--muted); }
 .ss-note-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
-.ss-kind { font-size: 0.72rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: rgba(255,255,255,0.07); color: var(--text-2); }
+.ss-kind { font-size: 0.75rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: rgba(255,255,255,0.07); color: var(--text-2); }
 .ss-kind.tip { background: rgba(52,211,153,0.14); color: var(--green); }
 .ss-kind.format { background: rgba(96,165,250,0.16); color: var(--blue); }
-.ss-kind.experience { background: rgba(139,124,255,0.18); color: #c7bfff; }
+.ss-kind.experience { background: rgba(139,124,255,0.18); color: var(--accent-ink); }
 .ss-kind.resource { background: rgba(251,191,36,0.14); color: var(--amber); }
 .ss-confirm { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 0.84rem; color: var(--text); }
 .ss-more { align-self: flex-start; }
@@ -54,7 +54,7 @@
 .ss-kinds { display: flex; flex-wrap: wrap; gap: 8px; }
 .ss-kinds .filter-chip { min-height: 40px; }
 .ss-hint { font-size: 0.8rem; color: var(--muted); margin-top: 6px; }
-.ss-count { font-size: 0.76rem; color: var(--muted); text-align: right; margin-top: 5px; }
+.ss-count { font-size: 0.78rem; color: var(--muted); text-align: right; margin-top: 5px; }
 .ss-count.over { color: var(--red); }
 textarea.form-input { resize: vertical; min-height: 120px; line-height: 1.5; }
 
@@ -74,17 +74,17 @@ textarea.form-input { resize: vertical; min-height: 120px; line-height: 1.5; }
 .ss-foot { margin-top: 22px; font-size: 0.82rem; color: var(--muted); }
 
 /* ── Announcement ───────────────────────────────────── */
-.ss-announce { display: flex; align-items: flex-start; gap: 12px; padding: 14px 14px 14px 18px; margin-bottom: 22px; background: var(--accent-soft); border: 1px solid rgba(139,124,255,0.35); border-radius: var(--r-md); }
-.ss-announce > svg { color: #c7bfff; flex-shrink: 0; margin-top: 2px; }
+.ss-announce { display: flex; align-items: flex-start; gap: 12px; padding: 12px 8px 12px 16px; margin-bottom: 20px; background: linear-gradient(90deg, rgba(139,124,255,0.16), rgba(139,124,255,0.06)); border: 1px solid rgba(139,124,255,0.35); border-radius: var(--r-lg); }
+.ss-announce > svg { color: var(--accent-ink); flex-shrink: 0; margin-top: 2px; }
 .ss-announce-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .ss-announce-text p { color: var(--white); font-size: 0.92rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
-.ss-announce-text a { align-self: flex-start; padding: 6px 0; color: #c7bfff; font-size: 0.86rem; font-weight: 600; text-underline-offset: 3px; overflow-wrap: anywhere; }
-.ss-announce .icon-btn { flex-shrink: 0; width: 36px; height: 36px; margin: -6px -4px 0 0; }
+.ss-announce-text a { align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; margin: -6px 0 -8px; padding: 0; color: var(--accent-ink); font-size: 0.86rem; font-weight: 600; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.ss-announce .icon-btn { flex-shrink: 0; width: 44px; height: 44px; margin: -8px 0 -8px 0; }
 
 /* ── Admin panels ───────────────────────────────────── */
 .ss-ann-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 10px; border-radius: var(--r-sm); background: rgba(255,255,255,0.03); }
 .ss-ann-row p { color: var(--text); font-size: 0.88rem; white-space: pre-wrap; overflow-wrap: anywhere; }
-.ss-ann-row em { display: block; font-style: normal; font-size: 0.76rem; color: var(--muted); margin-top: 4px; }
+.ss-ann-row em { display: block; font-style: normal; font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
 .form-input.ss-message { width: 100%; min-height: 220px; max-height: 360px; font-family: var(--font); font-size: 0.84rem; line-height: 1.55; white-space: pre-wrap; }
 .ss-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 
@@ -100,7 +100,7 @@ textarea.form-input { resize: vertical; min-height: 120px; line-height: 1.5; }
 }
 @media (max-width: 720px) {
   /* A month at a time on a phone */
-  .ss-month-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; position: sticky; top: 62px; z-index: 5; background: var(--bg); padding: 6px 0; }
+  .ss-month-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; position: sticky; top: var(--top); z-index: 5; background: var(--bg); padding: 6px 0; }
   .ss-month-nav .btn { min-width: 44px; min-height: 44px; padding: 0 12px; }
   .ss-month-nav strong { color: var(--white); font-size: 1.05rem; text-align: center; flex: 1; }
   .ss-year { grid-template-columns: 1fr; }

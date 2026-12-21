@@ -77,7 +77,7 @@ export default function AdminPage() {
         <AccessPanel config={config} user={user} allMembers={allMembers} save={save} />
       </div>
 
-      {flash && <div className="toast">{flash}</div>}
+      {flash && <div className="toast" role="status">{flash}</div>}
     </div>
   );
 }

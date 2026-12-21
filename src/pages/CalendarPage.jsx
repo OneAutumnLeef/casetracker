@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppData } from '../App';
 import CalendarSubscribe from '../components/CalendarSubscribe';
+import { urgency } from '../components/Countdown';
 import {
   Calendar, Award, Users, Layers, ChevronLeft, ChevronRight, ChevronDown, List, LayoutGrid, Check, Clock, CalendarPlus, Star,
 } from 'lucide-react';
@@ -290,7 +291,7 @@ function CompRow({ comp: c, st, people }) {
   const flagship = isFlagship(c);
   return (
     <Link to={`/competition/${c.id}`} className={`cal-row${flagship ? ' flagship' : ''}`}>
-      <div className={`cal-date ${dl.tone}`}>
+      <div className={`cal-date ${urgency(dl)}`}>
         <span className="cal-day">{c.deadline ? parseDay(c.deadline).getDate() : '?'}</span>
         <span className="cal-mon">{c.deadline ? parseDay(c.deadline).toLocaleDateString('en-IN', { month: 'short' }) : ''}</span>
       </div>
@@ -301,12 +302,12 @@ function CompRow({ comp: c, st, people }) {
       <div className="cal-side">
         <div className="cal-state">
           {st && <StatusChip st={st} />}
-          <span className={`deadline-tag ${dl.tone}`}>{c.deadline ? dl.label : 'No date yet'}</span>
+          <span className={`deadline-tag ${urgency(dl)}`}>{c.deadline ? dl.label : 'No date yet'}</span>
         </div>
         <div className="cal-badges">
-          {c.prize && c.prize !== 'TBA' && <span className="badge strong"><Award size={11} /> {c.prize}</span>}
-          {people > 0 && <span className="badge"><Users size={11} /> {people} in</span>}
-          {c.rounds > 0 && <span className="badge"><Layers size={11} /> {c.rounds} round{c.rounds !== 1 ? 's' : ''}</span>}
+          {c.prize && c.prize !== 'TBA' && <span className="badge strong"><Award size={13} /> {c.prize}</span>}
+          {people > 0 && <span className="badge"><Users size={13} /> {people} in</span>}
+          {c.rounds > 0 && <span className="badge"><Layers size={13} /> {c.rounds} round{c.rounds !== 1 ? 's' : ''}</span>}
         </div>
       </div>
     </Link>
