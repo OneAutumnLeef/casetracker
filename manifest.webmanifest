@@ -1,12 +1,12 @@
 {
-  "name": "CaseTracker \u2014 Competitions & Teams",
+  "name": "CaseTracker: Competitions and Teams",
   "short_name": "CaseTracker",
-  "description": "A shared platform to track MBA case competitions and build teams across your batch.",
+  "description": "Case competitions for the batch: deadlines, teams and your season.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#050506",
-  "theme_color": "#050506",
+  "background_color": "#f1efe8",
+  "theme_color": "#f1efe8",
   "orientation": "portrait-primary",
   "categories": [
     "productivity",
@@ -14,7 +14,7 @@
   ],
   "icons": [
     {
-      "src": "./icon.png",
+      "src": "./icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
@@ -26,7 +26,7 @@
       "purpose": "any"
     },
     {
-      "src": "./icon.png",
+      "src": "./icon-maskable.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
