@@ -2,6 +2,7 @@
 // scripts/unstop-sync.mjs (bulk + queue). Runs locally and in GitHub Actions
 // with the service-role key (see lib/supa.mjs).
 import { classify } from './relevance.mjs';
+import { withCollege } from './college.mjs';
 
 // ── Unstop HTTP ──────────────────────────────────────
 const UA = 'CaseTrackerSyncBot/3.0 (+https://github.com/)';
@@ -165,7 +166,7 @@ export function normalizeToRow(raw) {
     prize: total > 0 ? `₹${total.toLocaleString('en-IN')}` : '',
     reg_fee: fee > 0 ? `₹${fee.toLocaleString('en-IN')}` : 'Free',
     eligibility: Array.isArray(raw.filters) ? raw.filters.map((f) => f?.name).filter(Boolean).join(', ') : '',
-    tags: [...(classify(raw)?.tags ?? tagsFromTitle(raw.title)), ...(offersJob(raw) ? [JOB_TAG] : [])],
+    tags: withCollege([...(classify(raw)?.tags ?? tagsFromTitle(raw.title)), ...(offersJob(raw) ? [JOB_TAG] : [])], raw.organisation?.name),
     is_individual: max === 1,
     unconfirmed: false,
     archived: false,

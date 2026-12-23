@@ -298,6 +298,7 @@ code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-si
 .status-pill.ongoing { background: var(--ink); color: var(--paper); }
 .status-pill.completed { border-color: var(--paper-3); background: var(--paper-2); color: var(--ink-3); }
 .status-pill.flagship { background: var(--taxi); border-color: var(--taxi); color: var(--ink); }
+.status-pill.college { background: var(--paper-3); border-color: var(--paper-3); color: var(--ink); }
 .status-pill.warn { border-style: dashed; border-color: var(--signal); color: var(--signal); }
 .status-pill.as-is { text-transform: none; letter-spacing: 0; }
 

@@ -19,6 +19,8 @@ export function serve(t, port, accounts = []) {
           if (!known.includes(k)) continue
           if (v.startsWith('eq.')) { params.push(v.slice(3)); where.push(`${q(k)}::text = $${params.length}`) }
           else if (v.startsWith('in.')) { params.push(v.slice(4, -1).split(',').map((x) => x.replace(/^"|"$/g, ''))); where.push(`${q(k)}::text = any ($${params.length}::text[])`) }
+          else if (v.startsWith('cs.')) { params.push(v.slice(3)); where.push(`${q(k)} @> $${params.length}::${v.startsWith('cs.{"') && v.includes('":') ? 'jsonb' : 'text[]'}`) }
+          else if (v === 'not.is.null') where.push(`${q(k)} is not null`)
         }
         const cond = where.length ? ' where ' + where.join(' and ') : '', prefer = req.headers.prefer || ''
         let sql, p = params

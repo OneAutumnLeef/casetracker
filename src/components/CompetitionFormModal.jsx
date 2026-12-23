@@ -3,6 +3,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import Modal from './Modal';
 import { addCompetition, updateCompetition, newId, errorText } from '../supabase/services';
 import { EVENT_TYPE_KEYS, eventType } from '../utils';
+import { parseTags, tagLabel } from '../tags';
 
 const STATUS_OPTIONS = [
   { value: 'upcoming', label: 'Upcoming' },
@@ -35,7 +36,7 @@ function toPayload(form, timeline) {
     teamSize: max,
     rounds: Number(form.rounds) || 0,
     teamSizeLabel: form.teamSizeLabel.trim() || autoLabel(min, max),
-    tags: form.tags.split(',').map((t) => t.trim()).filter(Boolean),
+    tags: parseTags(form.tags),
     isIndividual: max === 1 ? true : form.isIndividual,
     timeline: timeline
       .filter((r) => r.label.trim())
@@ -65,7 +66,7 @@ export default function CompetitionFormModal({ competition, onClose, onSaved }) 
     prize: competition?.prize || '',
     regFee: editing ? competition.regFee || '' : 'Free',
     eligibility: competition?.eligibility || '',
-    tags: (competition?.tags || []).join(', '),
+    tags: (competition?.tags || []).map(tagLabel).join(', '),
     status: competition?.status || 'upcoming',
     isIndividual: competition?.isIndividual || false,
     unconfirmed: competition?.unconfirmed || false,
@@ -168,7 +169,7 @@ export default function CompetitionFormModal({ competition, onClose, onSaved }) 
           <input className="form-input" placeholder="Who can apply" value={form.eligibility} onChange={(e) => set('eligibility', e.target.value)} />
         </Field>
         <Field label="Tags / themes (comma separated)">
-          <input className="form-input" placeholder="Analytics, Strategy, Finance" value={form.tags} onChange={(e) => set('tags', e.target.value)} />
+          <input className="form-input" placeholder="College, Strategy, Finance" value={form.tags} onChange={(e) => set('tags', e.target.value)} />
         </Field>
         <label className="checkbox-row">
           <input type="checkbox" checked={form.isIndividual} onChange={(e) => set('isIndividual', e.target.checked)} />

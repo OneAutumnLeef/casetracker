@@ -92,6 +92,19 @@ head('New database')
   const after = await t.root(`select tags from competitions where id = 'unstop_1819181'`)
   ok('a student takes the tags off: the next sync leaves them off', !edit.error && edit.n === 1 && r.code === 0 && after[0].tags.join() === 'Strategy', [edit.error, after])
 
+  // The College tag: on college listings and on rows typed in by hand, never beside Flagship.
+  const both = await t.root(`select count(*)::int n from competitions where 'College' = any(tags) and 'Flagship' = any(tags)`)
+  const tagged = await t.root(`select organizer, tags from competitions where 'College' = any(tags) and id like 'unstop_%'`)
+  ok('college listings come in with College, company ones without', tagged.length > 0 && both[0].n === 0 && tagged.every((c) => c.tags[0] === 'College') && !tagged.some((c) => /Hero|Tata Group/.test(c.organizer)), [tagged.length, both])
+  await t.root(`update competitions set organizer = 'IIM Calcutta', tags = array['Finance'] where id = 'kirans'`)
+  r = await runSync(f.url)
+  let typed = await t.root(`select tags from competitions where id = 'kirans'`)
+  ok('one typed in by hand gets it on the next full run', /college tag: 1 tagged/.test(r.out) && typed[0].tags.join() === 'College,Finance', [line(r.out, /college tag/), typed])
+  const off = await t.as(KIRAN, `update competitions set tags = array['Finance'] where id = 'kirans'`)
+  r = await runSync(f.url)
+  typed = await t.root(`select tags from competitions where id = 'kirans'`)
+  ok('a student takes College off: it stays off', !off.error && off.n === 1 && /college tag: 0 tagged/.test(r.out) && typed[0].tags.join() === 'Finance', [off.error, line(r.out, /college tag/), typed])
+
   f.state.mode = 'ok'
   r = await runSync(f.url)
   const ics = f.state.file || ''
@@ -115,7 +128,7 @@ head('Old database (no bucket, no audit log)')
   const t = await makeDb('old', { storage: false }); await sample(t)
   const { f, close } = await on(t)
   const r = await runSync(f.url)
-  ok('the sync finishes; tags and calendar are skipped politely', r.code === 0 && /tag edits not checked/.test(r.out) && /calendar: skipped/.test(r.out) && /Full sync done/.test(r.out), [r.code, r.out.split('\n').filter((l) => /calendar|tag edits|failed|Error/.test(l))])
+  ok('the sync finishes; tags and calendar are skipped politely', r.code === 0 && /tag edits not checked/.test(r.out) && /college tag: skipped/.test(r.out) && /calendar: skipped/.test(r.out) && /Full sync done/.test(r.out), [r.code, r.out.split('\n').filter((l) => /calendar|tag edits|failed|Error/.test(l))])
   const hero = await t.root(`select tags from competitions where id = 'unstop_1819181'`)
   ok('PPI/PPO lands there too', hero[0]?.tags?.includes('PPI/PPO'), hero)
   close()

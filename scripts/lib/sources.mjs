@@ -10,6 +10,7 @@
 //   • A row a person has edited or deleted (the audit log, 180 days) is never
 //     touched again: no update, no closing, no re-adding.
 import { stripHtml, statusFor, isoToday, lastDay, JOB_TAG } from './unstop.mjs';
+import { withCollege } from './college.mjs';
 
 // ── HTTP ─────────────────────────────────────────────
 export const UA = 'CaseTrackerSyncBot/3.0 (+https://github.com/)';
@@ -72,7 +73,7 @@ export function buildSourceRow({
     prize: prize || '',
     reg_fee: regFee || '',
     eligibility: stripHtml(eligibility).slice(0, 300),
-    tags,
+    tags: withCollege(tags, organizer),
     is_individual: max === 1,
     unconfirmed: false,
     archived: false,

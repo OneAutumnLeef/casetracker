@@ -5,7 +5,8 @@ import { Trophy, Calendar, Award, Users, Search, Layers, AlertCircle, Plus, Star
 import { queueUnstopRequest, queueLinkRequest, fetchArchivedCompetitions, teamsArray, errorText } from '../supabase/services';
 import Modal from '../components/Modal';
 import AnnouncementBanner from '../components/AnnouncementBanner';
-import { deadlineInfo, isOver, isFlagship, registrationClosed, byPriority, colorForName, initials, formatDate } from '../utils';
+import { deadlineInfo, isOver, isFlagship, isCollege, registrationClosed, byPriority, colorForName, initials, formatDate } from '../utils';
+import { COLLEGE, FLAGSHIP, tagLabel } from '../tags';
 import { urgency } from '../components/Countdown';
 import Flap, { boardFor } from '../components/Flap';
 import Ticker from '../components/Ticker';
@@ -50,9 +51,9 @@ export default function Dashboard({ onAdd, landing = false }) {
   const allTags = useMemo(
     () => {
       const tags = new Set(competitions.flatMap((c) => c.tags || []));
-      const flag = tags.delete('Flagship') ? ['Flagship'] : [];
-      const job = tags.delete('PPI/PPO') ? ['PPI/PPO'] : []; // next to Flagship
-      return ['all', ...flag, ...job, ...Array.from(tags).sort()];
+      // Who runs it, then the job offers, then the themes by name.
+      const first = [FLAGSHIP, COLLEGE, 'PPI/PPO'].filter((t) => tags.delete(t));
+      return ['all', ...first, ...Array.from(tags).sort()];
     },
     [competitions],
   );
@@ -223,7 +224,7 @@ export default function Dashboard({ onAdd, landing = false }) {
         <div className="chip-rail themes" role="group" aria-label="Filter by theme">
           {allTags.map((t) => (
             <button key={t} className={`filter-chip subtle${tag === t ? ' active' : ''}`} aria-pressed={tag === t} onClick={() => setTag(t)}>
-              {t === 'all' ? 'All themes' : t}
+              {t === 'all' ? 'All themes' : tagLabel(t)}
             </button>
           ))}
         </div>
@@ -291,7 +292,8 @@ export default function Dashboard({ onAdd, landing = false }) {
                 <span className="dep-main">
                   <span className="dep-kicker">
                     <span className={`status-pill ${c.status || 'upcoming'}`}>{c.status || 'upcoming'}</span>
-                    {isFlagship(c) && !c.unconfirmed && <span className="status-pill flagship">Flagship</span>}
+                    {isFlagship(c) && !c.unconfirmed && <span className="status-pill flagship">{tagLabel(FLAGSHIP)}</span>}
+                    {isCollege(c) && <span className="status-pill college">{COLLEGE}</span>}
                     {c.unconfirmed && <span className="status-pill warn"><AlertCircle size={12} /> Unconfirmed</span>}
                   </span>
                   <span className="dep-name">{c.name}</span>

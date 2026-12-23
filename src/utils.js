@@ -1,4 +1,5 @@
 // ── Shared helpers ───────────────────────────────────
+import { COLLEGE, FLAGSHIP } from './tags.js';
 
 export const AVATAR_COLORS = [
   '#6c5ce7', '#00cec9', '#fd79a8', '#e17055', '#00b894',
@@ -56,7 +57,8 @@ export const deadlineInfo = (dateStr) => {
 // Multi-round competitions stay "ongoing" long after registration closes.
 export const isOver = (c) => c.status === 'completed' || (c.status !== 'ongoing' && !!c.deadline && daysUntil(c.deadline) < 0);
 export const registrationClosed = (c) => !!c.deadline && daysUntil(c.deadline) < 0;
-export const isFlagship = (c) => (c.tags || []).includes('Flagship');
+export const isFlagship = (c) => (c.tags || []).includes(FLAGSHIP);
+export const isCollege = (c) => (c.tags || []).includes(COLLEGE);
 
 // Flagships first, then whatever closes soonest; closed and undated ones last.
 export const byPriority = (a, b) => {

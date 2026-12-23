@@ -30,8 +30,9 @@ const FinishedNote = lazy(() => import('../components/SeasonSlots').then((m) => 
 import BatchPicker from '../components/BatchPicker';
 import {
   composition, deadlineInfo, formatDate, domainAbbr, domainCounts, sectionsIn, sectionLabel, inBatch, safeUrl,
-  initials, isFlagship,
+  initials, isFlagship, isCollege,
 } from '../utils';
+import { COLLEGE, FLAGSHIP, tagLabel } from '../tags';
 import { urgency } from '../components/Countdown';
 import Flap, { boardFor } from '../components/Flap';
 import Seats from '../components/Seats';
@@ -460,7 +461,8 @@ export default function CompetitionPage() {
         <div className="detail-head-body">
           <div className="comp-topline">
             <span className={`status-pill ${competition.status || 'upcoming'}`}>{competition.status || 'upcoming'}</span>
-            {isFlagship(competition) && <span className="status-pill flagship"><Star size={12} /> Flagship</span>}
+            {isFlagship(competition) && <span className="status-pill flagship"><Star size={12} /> {tagLabel(FLAGSHIP)}</span>}
+            {isCollege(competition) && <span className="status-pill college">{COLLEGE}</span>}
           </div>
           <h1 className={`detail-title${titleSize}`}>{competition.name}</h1>
           {competition.organizer && <p className="detail-org">{competition.organizer}</p>}
@@ -518,9 +520,9 @@ export default function CompetitionPage() {
 
       <div className="detail-content">
         <div className="detail-main">
-          {(competition.tags || []).some((t) => t !== 'Flagship') && (
+          {(competition.tags || []).some((t) => t !== FLAGSHIP && t !== COLLEGE) && (
             <div className="tag-row detail-tags">
-              {competition.tags.filter((t) => t !== 'Flagship').map((t) => <span key={t} className="theme-tag">{t}</span>)}
+              {competition.tags.filter((t) => t !== FLAGSHIP && t !== COLLEGE).map((t) => <span key={t} className="theme-tag">{t}</span>)}
             </div>
           )}
           {competition.description && <p className="detail-desc">{competition.description}</p>}

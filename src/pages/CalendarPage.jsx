@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppData } from '../App';
 import CalendarSubscribe from '../components/CalendarSubscribe';
+import { FLAGSHIP, tagLabel } from '../tags';
 import { urgency } from '../components/Countdown';
 import {
   Calendar, Award, Users, Layers, ChevronLeft, ChevronRight, ChevronDown, Check, Clock, CalendarPlus, Star,
@@ -114,7 +115,7 @@ export default function CalendarPage() {
         {LEGEND.map(([tone, label]) => (
           <span key={tone} className="cal-legend-item"><span className={`cal-swatch t-${tone}`} aria-hidden="true" /> {label}</span>
         ))}
-        <span className="cal-legend-item flagship"><Star size={12} aria-hidden="true" /> Flagship</span>
+        <span className="cal-legend-item flagship"><Star size={12} aria-hidden="true" /> {tagLabel(FLAGSHIP)}</span>
       </div>
 
       <div className="cal-grid">
@@ -207,7 +208,7 @@ export default function CalendarPage() {
         <div>
           <h1 className="hero-title">Calendar</h1>
           <p>
-            {mineOn ? 'Only the competitions you joined or marked interested.' : 'Every deadline in one place. The big ones carry a flagship plate.'}
+            {mineOn ? 'Only the competitions you joined or marked interested.' : 'Every deadline in one place. The big company ones carry a yellow plate.'}
           </p>
         </div>
         <div className="cal-header-actions">
@@ -226,7 +227,7 @@ export default function CalendarPage() {
           <button className={`vt-btn${mineOn ? '' : ' active'}`} aria-pressed={!mineOn} onClick={() => setMine(false)}>All deadlines</button>
           <button className={`vt-btn${mineOn ? ' active' : ''}`} aria-pressed={mineOn} onClick={() => { setMine(true); if (!viewMember) openClaim(); }}>Mine</button>
         </div>
-        <button className={`filter-chip${flagshipOnly ? ' active' : ''}`} aria-pressed={flagshipOnly} onClick={() => setFlagshipOnly((v) => !v)}><Star size={14} aria-hidden="true" /> Flagship only</button>
+        <button className={`filter-chip${flagshipOnly ? ' active' : ''}`} aria-pressed={flagshipOnly} onClick={() => setFlagshipOnly((v) => !v)}><Star size={14} aria-hidden="true" /> {tagLabel(FLAGSHIP)} only</button>
         {mineOn && (
           <div className="board-summary">
             {counts.registered > 0 && <span className="board-pill registered"><Check size={13} /> {counts.registered} registered</span>}
@@ -241,7 +242,7 @@ export default function CalendarPage() {
       ) : viewComps.length > 0 ? (view === 'month' ? MonthView : ListView) : (
         <div className="empty-card">
           <Calendar size={44} />
-          <h3>{mineOn ? 'Nothing of yours yet' : flagshipOnly && competitions.length ? 'No flagship competitions right now' : 'Nothing scheduled'}</h3>
+          <h3>{mineOn ? 'Nothing of yours yet' : flagshipOnly && competitions.length ? 'No flagship or corporate competitions right now' : 'Nothing scheduled'}</h3>
           <p>{mineOn ? 'Join a team or press “I’m interested” on a competition, and its dates show up here.' : 'Dates show up here when competitions are added.'}</p>
           {(mineOn || flagshipOnly) && <button className="btn btn-secondary" onClick={() => { setMine(false); setFlagshipOnly(false); }}>Show all deadlines</button>}
         </div>
@@ -266,7 +267,7 @@ function DayDetail({ iso, events, myStatus }) {
           <Link key={i} to={`/competition/${e.compId}`} className="cal-detail-row">
             <CompMark comp={e.comp} size={34} />
             <div className="cal-detail-body">
-              <div className="cal-detail-name">{isFlagship(e.comp) && <span className="status-pill flagship">Flagship</span>}{e.comp.name}</div>
+              <div className="cal-detail-name">{isFlagship(e.comp) && <span className="status-pill flagship">{tagLabel(FLAGSHIP)}</span>}{e.comp.name}</div>
               <div className="cal-detail-label">{e.label}{e.time ? ` · ${e.time}` : ''}</div>
             </div>
             {myStatus[e.compId] && <StatusChip st={myStatus[e.compId]} />}
@@ -305,7 +306,7 @@ function CompRow({ comp: c, st, people }) {
         <span className="cal-mon">{c.deadline ? parseDay(c.deadline).toLocaleDateString('en-IN', { month: 'short' }) : 'TBA'}</span>
       </div>
       <div className="cal-body">
-        {flagship && <span className="status-pill flagship cal-plate">Flagship</span>}
+        {flagship && <span className="status-pill flagship cal-plate">{tagLabel(FLAGSHIP)}</span>}
         <div className="cal-name">{c.name}</div>
         <div className="cal-meta">{c.organizer}</div>
       </div>

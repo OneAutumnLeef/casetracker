@@ -15,6 +15,7 @@
 // is best-effort, so a human confirms/completes it via the app's edit form.
 import { createHash } from 'node:crypto';
 import { stripHtml, toIsoDate, isoToday, tagsFromTitle } from './unstop.mjs';
+import { withCollege } from './college.mjs';
 
 const UA = 'CaseTrackerSyncBot/3.0 (+https://github.com/)';
 
@@ -69,7 +70,7 @@ function buildRow({ id, source, url, name, organizer = '', description = '', ima
     prize: prize || '',
     reg_fee: '',
     eligibility: stripHtml(eligibility).slice(0, 300),
-    tags: tags?.length ? tags.slice(0, 4) : tagsFromTitle(name),
+    tags: withCollege(tags?.length ? tags.slice(0, 4) : tagsFromTitle(name), organizer),
     status: deadline && deadline < isoToday() ? 'completed' : 'open',
     is_individual: max === 1,
     unconfirmed: true, // best-effort scrape — a human confirms via the edit form

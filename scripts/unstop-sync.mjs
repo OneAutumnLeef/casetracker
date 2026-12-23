@@ -20,6 +20,8 @@
 //      GradPartners rows; never one a person edited).
 //   4. Archive: completed comps >30 days past deadline drop out of the
 //      client's live query (archived = true).
+//   4b. College tag: every competition a college runs gets it, however it got in
+//      (never one a person took the tag off).
 //   5. Queue GC: delete error'd sync_requests older than 7 days.
 //   6. Calendar: deadlines.ics in the public `calendar` bucket, written only
 //      when it changed. Nothing that goes wrong there fails the run.
@@ -33,6 +35,7 @@ import {
 } from './lib/unstop.mjs';
 import { publishCalendar } from './lib/ics.mjs';
 import { classify } from './lib/relevance.mjs';
+import { tagColleges } from './lib/college.mjs';
 import { fetchWebCompetition, upsertWebComp } from './lib/web.mjs';
 import { fetchHandEdited, runSource, describeSummary } from './lib/sources.mjs';
 import { fetchInsideiim } from './lib/insideiim.mjs';
@@ -158,6 +161,14 @@ for (const r of existing) {
   if (patch.status === 'completed') closed++;
   if (patch.archived) archived++;
 }
+
+// ── 4b. College tag ──────────────────────────────────
+let college;
+try {
+  const res = await tagColleges(supa, fetchAllRows);
+  college = res.skipped ? `skipped (${res.skipped})` : `${res.tagged} tagged${res.failed ? `, ${res.failed} failed` : ''}`;
+} catch (e) { college = `skipped (${e?.message || e})`; } // the next full run tries again
+console.log(`college tag: ${college}`);
 
 // ── 5. queue error GC ────────────────────────────────
 const { data: gcRows } = await supa.from('sync_requests')

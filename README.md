@@ -49,6 +49,7 @@ Without `VITE_SUPABASE_*` in `.env` it runs in **demo mode** (device-local data,
 The tracker feeds itself from Unstop via [`.github/workflows/unstop-sync.yml`](.github/workflows/unstop-sync.yml):
 - Drains the in-app **Add by link** queue every hour; full search sync + housekeeping (auto-close, archive old comps) every 2 h.
 - **What gets in:** every open listing is read, and `scripts/lib/relevance.mjs` decides. Company flagships get a `Flagship` tag, whatever Unstop files them under. See today's picks with `npm run sync:preview` (no keys needed); rules are tested on real listings by `npm test`.
+- **Who runs it:** the `Flagship` tag is shown as **Flagship/Corporate** (`src/tags.js`; the stored word stays, since sorting and the calendar file look for it). Every competition a college runs gets a `College` tag, also ones added by link or by hand: `scripts/lib/college.mjs` decides from the organizer's name on each full run. A College tag that someone takes off stays off.
 - **Diff-aware:** writes only when Unstop's data actually changed, so the bot doesn't spam realtime events at every connected client.
 - Doubles as the **keepalive** that stops the free-tier project from pausing after a week of inactivity.
 - Add a comp *right now*: `node scripts/add-unstop.mjs <unstop-url>`, or GitHub → Actions → Unstop sync → Run workflow → paste the URL.

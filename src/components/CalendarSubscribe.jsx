@@ -35,7 +35,7 @@ export default function CalendarSubscribe() {
         <strong>Big deadlines in your own calendar</strong>
         {ready === false
           ? <span>Being set up. It will be ready after the next update, within two hours.</span>
-          : <span>Last days to register for the flagship competitions. It updates by itself. On an iPhone or in Outlook, copy the link and add it as a calendar subscription.</span>}
+          : <span>Last days to register for the flagship and corporate competitions. It updates by itself. On an iPhone or in Outlook, copy the link and add it as a calendar subscription.</span>}
         {copied === 'failed' && <span className="form-error">Could not copy. The link is: {url}</span>}
       </div>
       {ready !== false && (

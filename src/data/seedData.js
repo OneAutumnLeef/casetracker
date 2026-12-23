@@ -27,7 +27,7 @@ export const seedCompetitions = [
     teamSizeMin: 3, teamSize: 4, teamSizeLabel: '3–4', rounds: 3,
     deadline: '2026-07-02', prize: '₹2,50,000', regFee: 'Free',
     eligibility: 'Same institute, cross-specialisation / cross-year encouraged',
-    tags: ['Analytics', 'Pharma'], status: 'ongoing', isIndividual: false, unconfirmed: false,
+    tags: ['College', 'Analytics', 'Pharma'], status: 'ongoing', isIndividual: false, unconfirmed: false,
     timeline: [
       { label: 'Round 1 — Online quiz', type: 'round' },
       { label: 'Round 2 — Case submission (deck)', date: '2026-07-02', type: 'submission' },
@@ -47,7 +47,7 @@ export const seedCompetitions = [
     teamSizeMin: 1, teamSize: 3, teamSizeLabel: '1–3', rounds: 2,
     deadline: '2026-06-29', prize: '₹30,000', regFee: 'Free',
     eligibility: 'UG / PG — Management, Engineering, Arts, Commerce, Science, Law, Medical',
-    tags: ['Strategy', 'Digital'], status: 'completed', isIndividual: false, unconfirmed: false,
+    tags: ['College', 'Strategy', 'Digital'], status: 'completed', isIndividual: false, unconfirmed: false,
     timeline: [
       { label: 'Round 1 — Quiz', type: 'round' },
       { label: 'Round 2 — PPT/PDF submission', date: '2026-06-29', type: 'submission' },
@@ -67,7 +67,7 @@ export const seedCompetitions = [
     teamSizeMin: 5, teamSize: 5, teamSizeLabel: '5 (assigned)', rounds: 1,
     deadline: '2026-07-03', prize: '₹5,000 pool — ₹2,500 / ₹1,500 / ₹1,000', regFee: 'Free',
     eligibility: 'PGP1 — IIM Calcutta',
-    tags: ['Problem Solving', 'Entrepreneurship'], status: 'open', isIndividual: false, unconfirmed: false,
+    tags: ['College', 'Problem Solving', 'Entrepreneurship'], status: 'open', isIndividual: false, unconfirmed: false,
     timeline: [
       { label: 'PGP2 mentor session', date: '2026-07-03', time: '21:00', type: 'workshop' },
       { label: 'DECODE begins — 2-hour solve & present', date: '2026-07-03', time: '21:30', type: 'event' },
@@ -86,7 +86,7 @@ export const seedCompetitions = [
     teamSizeMin: 2, teamSize: 4, teamSizeLabel: 'Team', rounds: 3,
     deadline: '2026-07-03', prize: 'TBA', regFee: 'Free',
     eligibility: 'IIM Calcutta',
-    tags: ['Finance', 'Stock Pitch'], status: 'ongoing', isIndividual: false, unconfirmed: false,
+    tags: ['College', 'Finance', 'Stock Pitch'], status: 'ongoing', isIndividual: false, unconfirmed: false,
     timeline: [
       { label: 'Round 1 — One-page stock pitch', date: '2026-07-03', time: '23:59', type: 'submission' },
       { label: 'Semi-Finals — 3–4 slide deck', type: 'round' },
@@ -106,7 +106,7 @@ export const seedCompetitions = [
     teamSizeMin: 2, teamSize: 4, teamSizeLabel: 'Team', rounds: 2,
     deadline: '2026-07-06', prize: 'TBA', regFee: 'Free',
     eligibility: 'PGP1 — IIM Calcutta',
-    tags: ['General Management', 'Manufacturing'], status: 'ongoing', isIndividual: false, unconfirmed: false,
+    tags: ['College', 'General Management', 'Manufacturing'], status: 'ongoing', isIndividual: false, unconfirmed: false,
     timeline: [
       { label: 'Case workshop @ LH1, Old Academic Block', date: '2026-07-01', time: '21:30', type: 'workshop' },
       { label: 'Registration deadline (extended)', date: '2026-07-01', time: '23:59', type: 'registration' },
@@ -126,7 +126,7 @@ export const seedCompetitions = [
     teamSizeMin: 1, teamSize: 1, teamSizeLabel: 'Individual', rounds: 0,
     deadline: '2026-07-03', prize: '₹2,25,000 + internship', regFee: 'Free',
     eligibility: '1st-year students of full-time 2-year MBA / PGDM (Batch 2026–28)',
-    tags: ['Marketing'], status: 'ongoing', isIndividual: true, unconfirmed: false,
+    tags: ['Flagship', 'Marketing'], status: 'ongoing', isIndividual: true, unconfirmed: false,
     timeline: [
       { label: 'Registration & extended form', type: 'registration' },
       { label: 'Submission deadline', date: '2026-07-03', type: 'deadline' },
@@ -145,7 +145,7 @@ export const seedCompetitions = [
     teamSizeMin: 2, teamSize: 4, teamSizeLabel: 'Team', rounds: 0,
     deadline: '2026-07-07', prize: 'TBA', regFee: 'Free',
     eligibility: '',
-    tags: ['Strategy'], status: 'ongoing', isIndividual: false, unconfirmed: false,
+    tags: ['College', 'Strategy'], status: 'ongoing', isIndividual: false, unconfirmed: false,
     timeline: [
       { label: 'Submission deadline', date: '2026-07-07', type: 'deadline' },
     ],
@@ -198,7 +198,7 @@ export const seedCompetitions = [
     externalLink: 'https://unstop.com/competitions/data-nexus-case-competition-iim-bangalore-1700826',
     teamSizeMin: 0, teamSize: 0, teamSizeLabel: 'Check page', rounds: 0,
     deadline: '', prize: 'Check page', regFee: 'Check page', eligibility: '',
-    tags: ['Analytics'], status: 'upcoming', isIndividual: false, unconfirmed: true, timeline: [],
+    tags: ['College', 'Analytics'], status: 'upcoming', isIndividual: false, unconfirmed: true, timeline: [],
   },
   {
     seedKey: 'caseverse',
@@ -212,7 +212,7 @@ export const seedCompetitions = [
     externalLink: 'https://unstop.com/competitions/caseverse-20-nit-rourkela-1700319',
     teamSizeMin: 0, teamSize: 0, teamSizeLabel: 'Check page', rounds: 0,
     deadline: '', prize: 'Check page', regFee: 'Check page', eligibility: '',
-    tags: ['Strategy'], status: 'upcoming', isIndividual: false, unconfirmed: true, timeline: [],
+    tags: ['College', 'Strategy'], status: 'upcoming', isIndividual: false, unconfirmed: true, timeline: [],
   },
   {
     seedKey: 'amex-strategy',
@@ -227,7 +227,7 @@ export const seedCompetitions = [
     teamSizeMin: 1, teamSize: 3, teamSizeLabel: '1–3 (confirm on page)', rounds: 0,
     deadline: '', prize: '₹35,000 + PPIs', regFee: 'Free',
     eligibility: 'Select IITs, IIMs, ISB, FMS & named B-schools — check current list',
-    tags: ['Analytics', 'Finance'], status: 'upcoming', isIndividual: false, unconfirmed: true, timeline: [],
+    tags: ['Flagship', 'Analytics', 'Finance'], status: 'upcoming', isIndividual: false, unconfirmed: true, timeline: [],
   },
   {
     seedKey: 'amex-product',
@@ -242,7 +242,7 @@ export const seedCompetitions = [
     teamSizeMin: 1, teamSize: 3, teamSizeLabel: 'Individual / small teams', rounds: 0,
     deadline: '', prize: 'iPhone + PPIs (past editions)', regFee: 'Free',
     eligibility: 'Select institutes — check page',
-    tags: ['Product'], status: 'upcoming', isIndividual: false, unconfirmed: true, timeline: [],
+    tags: ['Flagship', 'Product'], status: 'upcoming', isIndividual: false, unconfirmed: true, timeline: [],
   },
   {
     seedKey: 'axis',
@@ -257,7 +257,7 @@ export const seedCompetitions = [
     teamSizeMin: 0, teamSize: 0, teamSizeLabel: 'Check page', rounds: 4,
     deadline: '', prize: '₹5,00,000 + PPO (2025 figures)', regFee: 'Free',
     eligibility: 'MBA & 3rd/4th-yr engineering students',
-    tags: ['Strategy', 'Finance'], status: 'upcoming', isIndividual: false, unconfirmed: true, timeline: [],
+    tags: ['Flagship', 'Strategy', 'Finance'], status: 'upcoming', isIndividual: false, unconfirmed: true, timeline: [],
   },
 ];
 
